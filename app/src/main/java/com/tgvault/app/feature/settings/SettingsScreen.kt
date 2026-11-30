@@ -1,16 +1,20 @@
 package com.tgvault.app.feature.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -18,18 +22,23 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tgvault.app.BuildConfig
 import com.tgvault.app.R
+import com.tgvault.app.RootViewModel
 import com.tgvault.app.core.crypto.CryptoScheme
 import com.tgvault.app.core.designsystem.Spacing
 import com.tgvault.app.core.designsystem.components.TgPrimaryButton
@@ -42,7 +51,11 @@ import com.tgvault.app.feature.settings.SettingsViewModel.BackupMessage
  * Mỗi section là composable riêng tự giữ state dialog (giữ độ phức tạp thấp — detekt).
  */
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel = hiltViewModel(),
+    rootViewModel: RootViewModel =
+        hiltViewModel(viewModelStoreOwner = LocalContext.current as ComponentActivity),
+) {
     val config by viewModel.config.collectAsStateWithLifecycle()
     Column(
         modifier =
@@ -66,8 +79,72 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         HorizontalDivider()
         Spacer(Modifier.height(Spacing.x4))
         BackupSection(viewModel, config)
+        Spacer(Modifier.height(Spacing.x4))
+        HorizontalDivider()
+        Spacer(Modifier.height(Spacing.x4))
+        UpdateSection(rootViewModel)
     }
 }
+
+// ---------------- Cập nhật trong app (kiểm tra thủ công) ----------------
+
+@Composable
+private fun UpdateSection(rootViewModel: RootViewModel) {
+    val checking by rootViewModel.checkingUpdate.collectAsStateWithLifecycle()
+    val result by rootViewModel.updateCheckResult.collectAsStateWithLifecycle()
+
+    // Kết quả kiểm tra thủ công tự ẩn sau vài giây
+    LaunchedEffect(result) {
+        if (result != null) {
+            kotlinx.coroutines.delay(UPDATE_RESULT_MESSAGE_MS)
+            rootViewModel.consumeUpdateCheckResult()
+        }
+    }
+
+    Text(
+        stringResource(R.string.set_update),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    Spacer(Modifier.height(Spacing.x2))
+    Text(
+        stringResource(R.string.set_update_current, BuildConfig.VERSION_NAME),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(Spacing.x2))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TgSecondaryButton(
+            onClick = { rootViewModel.checkForUpdate(manual = true) },
+            enabled = !checking,
+        ) {
+            Text(stringResource(R.string.set_update_check))
+        }
+        if (checking) {
+            Spacer(Modifier.width(Spacing.x3))
+            CircularProgressIndicator(
+                modifier = Modifier.size(UPDATE_SPINNER_DP.dp),
+                strokeWidth = 2.dp,
+            )
+        }
+    }
+    result?.let { r ->
+        Spacer(Modifier.height(Spacing.x2))
+        Text(
+            stringResource(
+                when (r) {
+                    RootViewModel.UpdateCheckResult.UP_TO_DATE -> R.string.set_update_latest
+                    RootViewModel.UpdateCheckResult.FAILED -> R.string.set_update_failed
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private const val UPDATE_RESULT_MESSAGE_MS = 4_000L
+private const val UPDATE_SPINNER_DP = 20
 
 // ---------------- Mã hoá đầu-cuối (M7-4) ----------------
 

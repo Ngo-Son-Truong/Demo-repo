@@ -54,6 +54,44 @@ class RootViewModel
         private val _updateApkReady = MutableStateFlow<java.io.File?>(null)
         val updateApkReady: StateFlow<java.io.File?> = _updateApkReady.asStateFlow()
 
+        /** Đang kiểm tra cập nhật — nút thủ công trong Cài đặt hiện spinner. */
+        private val _checkingUpdate = MutableStateFlow(false)
+        val checkingUpdate: StateFlow<Boolean> = _checkingUpdate.asStateFlow()
+
+        /** Kết quả của lần kiểm tra THỦ CÔNG không thấy bản mới (UI báo rồi consume). */
+        enum class UpdateCheckResult { UP_TO_DATE, FAILED }
+
+        private val _updateCheckResult = MutableStateFlow<UpdateCheckResult?>(null)
+        val updateCheckResult: StateFlow<UpdateCheckResult?> = _updateCheckResult.asStateFlow()
+
+        fun consumeUpdateCheckResult() {
+            _updateCheckResult.value = null
+        }
+
+        /**
+         * Kiểm tra cập nhật. manual=true (nút trong Cài đặt): không có bản mới cũng báo
+         * kết quả để người dùng biết; có bản mới → [updateInfo] → dialog hiện (MainActivity).
+         */
+        fun checkForUpdate(manual: Boolean = false) {
+            if (_checkingUpdate.value) return
+            viewModelScope.launch {
+                _checkingUpdate.value = true
+                when (val r = updateChecker.checkDetailed()) {
+                    is com.tgvault.app.core.update.UpdateChecker.CheckResult.Update -> {
+                        Timber.i("có bản mới: %s", r.info.versionName)
+                        _updateInfo.value = r.info
+                    }
+                    com.tgvault.app.core.update.UpdateChecker.CheckResult.UpToDate -> {
+                        if (manual) _updateCheckResult.value = UpdateCheckResult.UP_TO_DATE
+                    }
+                    com.tgvault.app.core.update.UpdateChecker.CheckResult.Failed -> {
+                        if (manual) _updateCheckResult.value = UpdateCheckResult.FAILED
+                    }
+                }
+                _checkingUpdate.value = false
+            }
+        }
+
         fun dismissUpdate() {
             _updateInfo.value = null
         }
@@ -93,11 +131,7 @@ class RootViewModel
                             }
                         }.onFailure { Timber.w(it, "kiểm tra cloud revision thất bại") }
                         // Cập nhật trong app: kiểm tra GitHub Releases một lần khi mở
-                        val update = updateChecker.check()
-                        if (update != null) {
-                            Timber.i("có bản mới: ${update.versionName}")
-                            _updateInfo.value = update
-                        }
+                        checkForUpdate()
                         return@collect // kiểm tra MỘT lần sau khi sẵn sàng
                     }
                 }

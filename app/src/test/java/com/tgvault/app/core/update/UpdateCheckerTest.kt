@@ -93,6 +93,29 @@ class UpdateCheckerTest {
         }
 
     @Test
+    fun `checkDetailed phân biệt lỗi mạng và đã mới nhất`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(500))
+            assertEquals(UpdateChecker.CheckResult.Failed, checker.checkDetailed())
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(releaseJson("v0.0.1", "https://example.com/app.apk")),
+            )
+            assertEquals(UpdateChecker.CheckResult.UpToDate, checker.checkDetailed())
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(releaseJson("v99.0.0", "https://example.com/app.apk")),
+            )
+            val r = checker.checkDetailed()
+            assertTrue(r is UpdateChecker.CheckResult.Update)
+            assertEquals("99.0.0", (r as UpdateChecker.CheckResult.Update).info.versionName)
+        }
+
+    @Test
     fun `downloadApk ghi đủ byte và báo tiến độ`() =
         runTest {
             val apkBytes = ByteArray(100_000) { it.toByte() }

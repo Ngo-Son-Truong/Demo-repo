@@ -185,4 +185,9 @@
     <string name="update_title">Có bản mới %1$s</string>
     <string name="update_now">Cập nhật</string>
     <string name="update_later">Để sau</string>
+    <string name="set_update">Cập nhật</string>
+    <string name="set_update_check">Kiểm tra cập nhật</string>
+    <string name="set_update_current">Phiên bản hiện tại: %1$s</string>
+    <string name="set_update_latest">Bạn đang dùng bản mới nhất</string>
+    <string name="set_update_failed">Không kiểm tra được cập nhật — kiểm tra kết nối mạng</string>
 </resources>

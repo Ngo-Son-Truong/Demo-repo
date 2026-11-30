@@ -45,12 +45,36 @@ class UpdateChecker
             val sizeBytes: Long,
         )
 
+        /**
+         * Kết quả kiểm tra chi tiết — phân biệt "đã là bản mới nhất" với "lỗi mạng"
+         * (nút kiểm tra thủ công trong Cài đặt cần báo đúng trạng thái).
+         */
+        sealed interface CheckResult {
+            data class Update(
+                val info: UpdateInfo,
+            ) : CheckResult
+
+            data object UpToDate : CheckResult
+
+            data object Failed : CheckResult
+        }
+
         /** null = không có bản mới / lỗi mạng / không có asset APK. Không bao giờ ném. */
-        suspend fun check(): UpdateInfo? =
+        suspend fun check(): UpdateInfo? = (checkDetailed() as? CheckResult.Update)?.info
+
+        /** Như [check] nhưng trả đủ 3 trạng thái. Không bao giờ ném. */
+        suspend fun checkDetailed(): CheckResult =
             withContext(Dispatchers.IO) {
                 runCatching { fetchLatest() }
-                    .onFailure { Timber.w(it, "kiểm tra cập nhật thất bại") }
-                    .getOrNull()
+                    .fold(
+                        onSuccess = { info ->
+                            if (info != null) CheckResult.Update(info) else CheckResult.UpToDate
+                        },
+                        onFailure = {
+                            Timber.w(it, "kiểm tra cập nhật thất bại")
+                            CheckResult.Failed
+                        },
+                    )
             }
 
         private fun fetchLatest(): UpdateInfo? {
