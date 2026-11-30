@@ -51,7 +51,7 @@ class NodeStreamDataSource(
 
     /** chunk idx → tiến trình tải đang chạy (file .part, byte về dần). */
     private val partials = HashMap<Int, PartialChunk>()
-    private val streamExecutor: Executor = Executors.newCachedThreadPool()
+    private val streamExecutor = Executors.newCachedThreadPool()
 
     /** Trạng thái một chunk đang tải dở — reader chờ trên [lock] khi cần byte chưa về. */
     private inner class PartialChunk(
@@ -224,7 +224,12 @@ class NodeStreamDataSource(
                     }
                 }
             }
-            finishChunk(holder)
+            if (opened) {
+                finishChunk(holder)
+            } else {
+                holder.partFile.delete()
+                synchronized(partials) { partials.remove(chunkIdx) }
+            }
         } catch (e: Exception) {
             holder.fail(e)
             holder.partFile.delete()
@@ -277,10 +282,14 @@ class NodeStreamDataSource(
         val chunk = chunks[chunkIdx]
         if (holder.available == chunk.plainSizeBytes) {
             val target = chunkFile(chunkIdx)
-            holder.partFile.renameTo(target)
-            target.setLastModified(System.currentTimeMillis())
-            evictOldChunks()
-            holder.finishOk()
+            if (holder.partFile.renameTo(target)) {
+                target.setLastModified(System.currentTimeMillis())
+                evictOldChunks()
+                holder.finishOk()
+            } else {
+                holder.fail(IOException("chunk $chunkIdx không đổi tên được file cache"))
+                holder.partFile.delete()
+            }
         } else {
             holder.fail(IOException("chunk $chunkIdx tải thiếu: ${holder.available}/${chunk.plainSizeBytes}"))
             holder.partFile.delete()
@@ -350,6 +359,8 @@ class NodeStreamDataSource(
 
     override fun close() {
         opened = false
+        // Ngắt mọi download ngầm ngay — thread cũ không được ghi/rename vào cache sau khi đóng
+        streamExecutor.shutdownNow()
         synchronized(partials) {
             partials.values.forEach { p -> synchronized(p.lock) { p.lock.notifyAll() } }
         }
