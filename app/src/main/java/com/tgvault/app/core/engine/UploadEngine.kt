@@ -45,6 +45,7 @@ class UploadEngine
         private val timeProvider: TimeProvider,
         private val configRepository: com.tgvault.app.domain.repository.ConfigRepository,
         private val cryptoManager: com.tgvault.app.core.crypto.CryptoManager,
+        private val thumbnailCache: com.tgvault.app.core.thumb.ThumbnailCache,
     ) : TransferEngine {
         /** Chạy tới khi DONE/FAILED/CANCELLED. Trả true nếu DONE. */
         override suspend fun run(transferId: String): Boolean {
@@ -157,6 +158,10 @@ class UploadEngine
                         modifiedAt = timeProvider.nowMillis(),
                     )
                     transferDao.updateState(transferId, TransferState.DONE.name, timeProvider.nowMillis())
+                }
+                // M9-1: sinh thumbnail ngay từ file nguồn cục bộ (ảnh mọi kích thước) — khỏi tải lại
+                if (com.tgvault.app.core.thumb.ThumbnailCache.isImage(node.mimeType)) {
+                    thumbnailCache.putFromFile(node.id, transfer.stagingPath)
                 }
                 return true
             } catch (e: CancellationException) {

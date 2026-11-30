@@ -53,7 +53,7 @@ class ThumbnailCache
          * (không phải ảnh / nhiều chunk / chưa upload xong / không giải mã được / lỗi mạng).
          */
         suspend fun get(node: Node): Bitmap? {
-            if (!isImage(node.mimeType) || node.chunkCount != 1) return null
+            if (!isImage(node.mimeType)) return null
             memoryCache.get(node.id)?.let { return it }
             val diskFile = File(thumbDir, "${node.id}.webp")
             if (diskFile.exists()) {
@@ -63,18 +63,13 @@ class ThumbnailCache
                 }
                 diskFile.delete()
             }
+            // Chỉ tải lại từ Telegram khi ảnh ≤ 1 chunk; nhiều chunk mà không có cache → icon
+            if (node.chunkCount != 1) return null
             val bmp = runCatching { loadAndDecode(node) }.getOrNull() ?: return null
             runCatching {
                 thumbDir.mkdirs()
                 diskFile.outputStream().use { out ->
-                    @Suppress("DEPRECATION")
-                    val format =
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                            Bitmap.CompressFormat.WEBP_LOSSY
-                        } else {
-                            Bitmap.CompressFormat.WEBP
-                        }
-                    bmp.compress(format, WEBP_QUALITY, out)
+                    bmp.compress(webpFormat(), WEBP_QUALITY, out)
                 }
             }
             memoryCache.put(node.id, bmp)
@@ -84,6 +79,34 @@ class ThumbnailCache
         fun invalidate(nodeId: String) {
             memoryCache.remove(nodeId)
             File(thumbDir, "$nodeId.webp").delete()
+        }
+
+        /** Sinh thumbnail từ file nguồn cục bộ (gọi lúc upload xong — M9-1: khỏi tải lại). */
+        fun putFromFile(
+            nodeId: String,
+            sourcePath: String?,
+        ) {
+            if (sourcePath == null) return
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(sourcePath, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return
+                var sample = 1
+                while (
+                    bounds.outWidth / (sample * 2) >= MAX_DIM &&
+                    bounds.outHeight / (sample * 2) >= MAX_DIM
+                ) {
+                    sample *= 2
+                }
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                val decoded = BitmapFactory.decodeFile(sourcePath, opts) ?: return
+                val bmp = scaleDown(decoded)
+                thumbDir.mkdirs()
+                File(thumbDir, "$nodeId.webp").outputStream().use { out ->
+                    bmp.compress(webpFormat(), WEBP_QUALITY, out)
+                }
+                memoryCache.put(nodeId, bmp)
+            }
         }
 
         private suspend fun loadAndDecode(node: Node): Bitmap? =
@@ -158,6 +181,14 @@ class ThumbnailCache
             val decoded = BitmapFactory.decodeByteArray(plain, 0, plain.size, opts) ?: return null
             return scaleDown(decoded)
         }
+
+        @Suppress("DEPRECATION")
+        private fun webpFormat(): Bitmap.CompressFormat =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Bitmap.CompressFormat.WEBP_LOSSY
+            } else {
+                Bitmap.CompressFormat.WEBP
+            }
 
         private fun scaleDown(src: Bitmap): Bitmap {
             val maxSide = maxOf(src.width, src.height)

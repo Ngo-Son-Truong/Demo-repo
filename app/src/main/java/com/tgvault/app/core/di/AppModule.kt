@@ -31,19 +31,4 @@ object AppModule {
             encodeDefaults = true
         }
 
-    /** Coil ImageLoader mặc định (SingletonImageLoader) — có Fetcher thumbnail cho Node (M9-1). */
-    @Provides
-    @Singleton
-    fun provideImageLoader(
-        @ApplicationContext context: Context,
-        thumbnailCache: ThumbnailCache,
-    ): ImageLoader {
-        val loader =
-            ImageLoader
-                .Builder(context)
-                .components { add(NodeThumbnailFetcher.Factory(thumbnailCache)) }
-                .build()
-        SingletonImageLoader.setSafe { loader }
-        return loader
-    }
 }

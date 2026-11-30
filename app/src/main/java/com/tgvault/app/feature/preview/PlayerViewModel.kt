@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.tgvault.app.core.playback.NodeStreamDataSource
@@ -110,12 +111,28 @@ class PlayerViewModel
                 DefaultMediaSourceFactory(context)
                     .setDataSourceFactory(dataSourceFactory)
                     .createMediaSource(mediaItem)
+            // Buffer nhỏ để phát sớm trên stream Telegram (chunk về dần qua read-through):
+            // mặc định ExoPlayer đòi 50s min buffer + 2,5s mới bắt đầu → chờ rất lâu.
+            val loadControl =
+                DefaultLoadControl
+                    .Builder()
+                    .setBufferDurationsMs(
+                        MIN_BUFFER_MS,
+                        MAX_BUFFER_MS,
+                        BUFFER_FOR_PLAYBACK_MS,
+                        BUFFER_FOR_REBUFFER_MS,
+                    )
+                    .build()
             val exo =
-                ExoPlayer.Builder(context).build().apply {
-                    setMediaSource(mediaSource)
-                    prepare()
-                    playWhenReady = true
-                }
+                ExoPlayer
+                    .Builder(context)
+                    .setLoadControl(loadControl)
+                    .build()
+                    .apply {
+                        setMediaSource(mediaSource)
+                        prepare()
+                        playWhenReady = true
+                    }
             player = exo
             _uiState.value =
                 PlayerUiState(
@@ -129,5 +146,14 @@ class PlayerViewModel
         override fun onCleared() {
             player?.release()
             player = null
+        }
+
+        private companion object {
+            const val MIN_BUFFER_MS = 8_000
+            const val MAX_BUFFER_MS = 30_000
+
+            /** Chỉ cần ~0,7s dữ liệu là bắt đầu phát (mặc định 2,5s). */
+            const val BUFFER_FOR_PLAYBACK_MS = 700
+            const val BUFFER_FOR_REBUFFER_MS = 1_500
         }
     }

@@ -12,21 +12,27 @@ import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
 import java.io.RandomAccessFile
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 
 /**
  * DataSource của ExoPlayer đọc TRỰC TIẾP từ các chunk trên Telegram (streaming thật):
  * - Vị trí đọc → (chunk idx, offset trong chunk) theo chunkSize đều (chunk cuối ngắn hơn).
- * - Chunk được tải nguyên vẹn qua Range request (Telegram hỗ trợ 206 — đã xác minh Q6)
- *   vào cache đĩa `cacheDir/stream/<nodeId>/`, LRU giữ tối đa [MAX_CACHED_CHUNKS] chunk.
+ * - READ-THROUGH: chunk đang tải vẫn đọc được — byte nào về tới đâu phát tới đó
+ *   (không chờ trọn chunk 19 MiB như trước), cache dần vào `chunk_N.part` → đủ thì đổi tên.
+ * - Chunk tải qua Range request (Telegram hỗ trợ 206 — đã xác minh Q6), cache đĩa
+ *   `cacheDir/stream/<nodeId>/`, LRU giữ tối đa [MAX_CACHED_CHUNKS] chunk.
  * - Prefetch chunk kế tiếp ở nền để phát mượt; tua ngược không tải lại nếu còn cache.
  *
- * Node mã hoá (M7-2): ciphertext tải NGUYÊN chunk (AesGcmHkdfStreaming giải tuần tự,
- * không Range), giải mã streaming vào file cache — cache vẫn là plaintext, xoá theo
- * LRU + khi khoá app (SPEC §12). Mọi lỗi được gói thành IOException để ExoPlayer đưa
- * về trạng thái lỗi chuẩn.
+ * Node mã hoá (M7-2): ciphertext chảy qua ống (PipedInput/Output) → Tink giải mã streaming
+ * thẳng xuống file cache plaintext — không còn pha "tải xong rồi giải mã" hai bước.
+ * Cache luôn là plaintext, xoá theo LRU + khi khoá app (SPEC §12).
+ * Mọi lỗi được gói thành IOException để ExoPlayer đưa về trạng thái lỗi chuẩn.
  */
 @UnstableApi
 class NodeStreamDataSource(
@@ -42,6 +48,49 @@ class NodeStreamDataSource(
     private var bytesRemaining = 0L
     private var currentReader: RandomAccessFile? = null
     private var currentChunkIdx = -1
+
+    /** chunk idx → tiến trình tải đang chạy (file .part, byte về dần). */
+    private val partials = HashMap<Int, PartialChunk>()
+    private val streamExecutor: Executor = Executors.newCachedThreadPool()
+
+    /** Trạng thái một chunk đang tải dở — reader chờ trên [lock] khi cần byte chưa về. */
+    private inner class PartialChunk(
+        val idx: Int,
+    ) {
+        val lock = Object()
+        val partFile = File(nodeCacheDir, "chunk_$idx.part")
+
+        @Volatile
+        var available = 0L
+
+        @Volatile
+        var done = false
+
+        @Volatile
+        var failure: IOException? = null
+
+        fun fail(cause: Throwable) {
+            synchronized(lock) {
+                if (failure == null) failure = IOException("chunk $idx tải lỗi: ${cause.message}", cause)
+                done = true
+                lock.notifyAll()
+            }
+        }
+
+        fun addBytes(count: Int) {
+            synchronized(lock) {
+                available += count
+                lock.notifyAll()
+            }
+        }
+
+        fun finishOk() {
+            synchronized(lock) {
+                done = true
+                lock.notifyAll()
+            }
+        }
+    }
 
     override fun open(dataSpec: DataSpec): Long {
         val total = node.sizeBytes
@@ -73,13 +122,15 @@ class NodeStreamDataSource(
     ): Int {
         val chunkSize = node.chunkSize.toLong()
         val chunkIdx = (position / chunkSize).toInt()
-        val within = (position % chunkSize)
+        val within = position % chunkSize
+        val chunkLen = chunks[chunkIdx].plainSizeBytes
 
+        // Chờ tới khi có ít nhất 1 byte mới tại vị trí cần đọc (read-through)
+        val avail = waitForBytes(chunkIdx, within + 1)
         val reader = readerFor(chunkIdx)
         reader.seek(within)
 
-        val chunkLen = chunks[chunkIdx].plainSizeBytes
-        val want = minOf(readLength.toLong(), chunkLen - within, bytesRemaining).toInt()
+        val want = minOf(readLength.toLong(), chunkLen - within, avail - within, bytesRemaining).toInt()
         if (want <= 0) return C.RESULT_END_OF_INPUT
         val got = reader.read(buffer, offset, want)
         if (got <= 0) return C.RESULT_END_OF_INPUT
@@ -87,89 +138,171 @@ class NodeStreamDataSource(
         position += got
         bytesRemaining -= got
 
-        // Hết chunk hiện tại → prefetch chunk kế (nếu có)
+        // Hết phần đã cache của chunk hiện tại gần cuối → prefetch chunk kế (nếu có)
         if (within + got >= chunkLen && chunkIdx + 1 < chunks.size) {
             prefetch(chunkIdx + 1)
         }
         return got
     }
 
+    /**
+     * Số byte plaintext sẵn sàng của [chunkIdx], chặn tới khi có ≥ [need] byte
+     * (hoặc tải xong/lỗi). Ném IOException khi tải lỗi hoặc thiếu byte sau khi xong.
+     */
+    private fun waitForBytes(
+        chunkIdx: Int,
+        need: Long,
+    ): Long {
+        val chunkLen = chunks[chunkIdx].plainSizeBytes
+        if (isComplete(chunkIdx)) return chunkLen
+        val holder = ensureStreaming(chunkIdx)
+        synchronized(holder.lock) {
+            while (holder.available < need && !holder.done && holder.failure == null && opened) {
+                holder.lock.wait()
+            }
+            holder.failure?.let { throw it }
+        }
+        // done mà thiếu byte → coi như lỗi thay vì trả EOF giữa chừng
+        if (holder.available < need && holder.done) {
+            throw IOException("chunk $chunkIdx tải thiếu: ${holder.available}/$chunkLen")
+        }
+        return maxOf(holder.available, completeLength(chunkIdx))
+    }
+
     @Synchronized
     private fun readerFor(chunkIdx: Int): RandomAccessFile {
         if (currentChunkIdx == chunkIdx && currentReader != null) return currentReader!!
         currentReader?.close()
-        val file = ensureChunkCached(chunkIdx)
+        val file =
+            if (isComplete(chunkIdx)) {
+                chunkFile(chunkIdx).also { it.setLastModified(System.currentTimeMillis()) }
+            } else {
+                ensureStreaming(chunkIdx).partFile
+            }
         currentReader = RandomAccessFile(file, "r")
         currentChunkIdx = chunkIdx
         return currentReader!!
     }
 
-    /** Tải chunk về cache đĩa (blocking — ExoPlayer gọi read trên loader thread). */
-    private fun ensureChunkCached(chunkIdx: Int): File {
-        val chunk = chunks[chunkIdx]
-        val file = chunkFile(chunkIdx)
-        if (file.exists() && file.length() == chunk.plainSizeBytes) {
-            file.setLastModified(System.currentTimeMillis())
-            return file
-        }
-        nodeCacheDir.mkdirs()
-        val tmp = File(nodeCacheDir, "chunk_$chunkIdx.tmp")
-        try {
-            runBlocking {
-                val fileId =
-                    chunk.tgFileId ?: throw IOException("chunk $chunkIdx chưa có fileId")
-                val path = gateway.resolveFilePath(fileId)
-                if (cipher != null) {
-                    // Tải nguyên ciphertext → giải mã streaming sang tmp (plaintext)
-                    val encTmp = File(nodeCacheDir, "chunk_$chunkIdx.enc")
-                    try {
-                        encTmp.outputStream().use { sink -> gateway.download(path, sink, null) }
-                        if (encTmp.length() != chunk.storedSizeBytes) {
-                            throw IOException(
-                                "chunk $chunkIdx tải thiếu: ${encTmp.length()}/${chunk.storedSizeBytes}",
-                            )
-                        }
-                        val aad =
-                            com.tgvault.app.core.crypto.CryptoScheme.chunkAad(
-                                node.id,
-                                chunkIdx,
-                                node.chunkCount,
-                            )
-                        cipher.newDecryptingStream(encTmp.inputStream(), aad).use { dec ->
-                            tmp.outputStream().use { out -> dec.copyTo(out) }
-                        }
-                    } finally {
-                        encTmp.delete()
-                    }
+    /** Bắt đầu (hoặc lấy) tiến trình tải chunk — trả ngay, download chạy trên streamExecutor. */
+    private fun ensureStreaming(chunkIdx: Int): PartialChunk =
+        synchronized(partials) {
+            partials.getOrPut(chunkIdx) {
+                val holder = PartialChunk(chunkIdx)
+                if (isComplete(chunkIdx)) {
+                    holder.available = chunks[chunkIdx].plainSizeBytes
+                    holder.finishOk()
                 } else {
-                    tmp.outputStream().use { sink ->
+                    streamExecutor.execute { downloadChunk(holder) }
+                }
+                holder
+            }
+        }
+
+    /** Tải chunk về file .part (byte về dần); xong → rename thành cache hoàn chỉnh. */
+    private fun downloadChunk(holder: PartialChunk) {
+        val chunkIdx = holder.idx
+        val chunk = chunks[chunkIdx]
+        try {
+            nodeCacheDir.mkdirs()
+            runBlocking {
+                val fileId = chunk.tgFileId ?: throw IOException("chunk $chunkIdx chưa có fileId")
+                val path = gateway.resolveFilePath(fileId)
+                holder.partFile.outputStream().use { rawOut ->
+                    val sink = CountingOutputStream(rawOut, holder)
+                    if (cipher == null) {
                         gateway.download(path, sink, 0L until chunk.plainSizeBytes)
+                        sink.flush()
+                    } else {
+                        downloadEncrypted(path, chunkIdx, chunk, sink)
                     }
                 }
             }
-            if (tmp.length() != chunk.plainSizeBytes) {
-                throw IOException("chunk $chunkIdx tải thiếu: ${tmp.length()}/${chunk.plainSizeBytes}")
-            }
-            tmp.renameTo(file)
-            evictOldChunks()
-            return file
-        } finally {
-            tmp.delete()
+            finishChunk(holder)
+        } catch (e: Exception) {
+            holder.fail(e)
+            holder.partFile.delete()
+            synchronized(partials) { partials.remove(chunkIdx) }
         }
+    }
+
+    /** Ciphertext → ống → Tink giải mã streaming thẳng xuống sink (plaintext về dần). */
+    private fun downloadEncrypted(
+        path: String,
+        chunkIdx: Int,
+        chunk: Chunk,
+        sink: OutputStream,
+    ) {
+        val aad = com.tgvault.app.core.crypto.CryptoScheme.chunkAad(node.id, chunkIdx, node.chunkCount)
+        val pipeOut = PipedOutputStream()
+        val pipeIn = PipedInputStream(pipeOut, PIPE_BUFFER_BYTES)
+        val decryptError = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+        val decryptThread =
+            thread(name = "tgvault-dec-$chunkIdx") {
+                try {
+                    cipher!!.newDecryptingStream(pipeIn, aad).use { dec -> dec.copyTo(sink) }
+                    sink.flush()
+                } catch (e: Throwable) {
+                    decryptError.set(e)
+                    // Đóng đầu vào để gateway.download thoát khỏi ghi ống ngay
+                    runCatching { pipeIn.close() }
+                }
+            }
+        var downloadError: Exception? = null
+        try {
+            gateway.download(path, pipeOut, null)
+        } catch (e: Exception) {
+            downloadError = e
+        } finally {
+            runCatching { pipeOut.close() }
+        }
+        try {
+            decryptThread.join()
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IOException("giải mã chunk $chunkIdx bị gián đoạn", e)
+        }
+        decryptError.get()?.let { throw IOException("giải mã chunk $chunkIdx lỗi: ${it.message}", it) }
+        if (downloadError != null) throw downloadError
+    }
+
+    /** Download xong: đủ byte → rename .part → cache chính thức; thiếu → lỗi. */
+    private fun finishChunk(holder: PartialChunk) {
+        val chunkIdx = holder.idx
+        val chunk = chunks[chunkIdx]
+        if (holder.available == chunk.plainSizeBytes) {
+            val target = chunkFile(chunkIdx)
+            holder.partFile.renameTo(target)
+            target.setLastModified(System.currentTimeMillis())
+            evictOldChunks()
+            holder.finishOk()
+        } else {
+            holder.fail(IOException("chunk $chunkIdx tải thiếu: ${holder.available}/${chunk.plainSizeBytes}"))
+            holder.partFile.delete()
+        }
+        synchronized(partials) { partials.remove(chunkIdx) }
     }
 
     private fun prefetch(nextIdx: Int) {
         prefetchExecutor.execute {
-            runCatching { ensureChunkCached(nextIdx) }
+            runCatching { ensureStreaming(nextIdx) }
                 .onFailure { Timber.w(it, "prefetch chunk %d lỗi", nextIdx) }
         }
+    }
+
+    private fun isComplete(idx: Int): Boolean = completeLength(idx) == chunks[idx].plainSizeBytes
+
+    private fun completeLength(idx: Int): Long {
+        val f = chunkFile(idx)
+        return if (f.exists()) f.length() else -1L
     }
 
     /** LRU: giữ tối đa MAX_CACHED_CHUNKS chunk, xoá chunk cũ nhất theo lastModified. */
     private fun evictOldChunks() {
         val files =
-            nodeCacheDir.listFiles { f -> f.name.startsWith("chunk_") && f.extension != "tmp" }
-                ?: return
+            nodeCacheDir.listFiles { f ->
+                f.name.startsWith("chunk_") && f.extension != "tmp" && f.extension != "part"
+            } ?: return
         if (files.size <= MAX_CACHED_CHUNKS) return
         files.sortedBy { it.lastModified() }
             .take(files.size - MAX_CACHED_CHUNKS)
@@ -177,6 +310,32 @@ class NodeStreamDataSource(
     }
 
     private fun chunkFile(idx: Int) = File(nodeCacheDir, "chunk_$idx")
+
+    /** Sink đếm byte: mỗi lần ghi → cập nhật [PartialChunk.available] + đánh thức reader. */
+    private inner class CountingOutputStream(
+        out: OutputStream,
+        private val holder: PartialChunk,
+    ) : OutputStream() {
+        private val delegate = out
+
+        override fun write(b: Int) {
+            delegate.write(b)
+            holder.addBytes(1)
+        }
+
+        override fun write(
+            b: ByteArray,
+            off: Int,
+            len: Int,
+        ) {
+            delegate.write(b, off, len)
+            holder.addBytes(len)
+        }
+
+        override fun flush() = delegate.flush()
+
+        override fun close() = delegate.close()
+    }
 
     override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
         // Không cần báo cáo băng thông — analytics ngoài phạm vi SPEC
@@ -186,6 +345,9 @@ class NodeStreamDataSource(
 
     override fun close() {
         opened = false
+        synchronized(partials) {
+            partials.values.forEach { p -> synchronized(p.lock) { p.lock.notifyAll() } }
+        }
         currentReader?.close()
         currentReader = null
         currentChunkIdx = -1
@@ -216,5 +378,6 @@ class NodeStreamDataSource(
 
     companion object {
         const val MAX_CACHED_CHUNKS = 3
+        private const val PIPE_BUFFER_BYTES = 512 * 1024
     }
 }

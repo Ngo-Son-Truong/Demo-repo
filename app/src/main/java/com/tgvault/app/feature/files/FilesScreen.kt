@@ -74,8 +74,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
+import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.tgvault.app.R
@@ -417,8 +417,9 @@ private fun NodeRow(
 
 @Composable
 private fun NodeLeadingIcon(node: Node) {
-    if (ThumbnailCache.isImage(node.mimeType) && node.chunkCount == 1 && node.status == NodeStatus.READY) {
-        AsyncImage(
+    if (ThumbnailCache.isImage(node.mimeType) && node.status == NodeStatus.READY) {
+        // Fallback icon khi đang tải / lỗi / không có thumbnail (ảnh nhiều chunk chưa cache)
+        SubcomposeAsyncImage(
             model =
                 ImageRequest
                     .Builder(LocalPlatformContext.current)
@@ -428,6 +429,8 @@ private fun NodeLeadingIcon(node: Node) {
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(LeadingThumbSize).clip(RoundedCornerShape(ThumbCorner)),
+            loading = { Icon(iconFor(node), contentDescription = null) },
+            error = { Icon(iconFor(node), contentDescription = null) },
         )
     } else {
         Icon(iconFor(node), contentDescription = null)

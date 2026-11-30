@@ -2,6 +2,11 @@ package com.tgvault.app
 
 import android.app.Application
 import android.util.Log
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import com.tgvault.app.core.thumb.NodeThumbnailFetcher
+import com.tgvault.app.core.thumb.ThumbnailCache
 import com.tgvault.app.core.common.TokenRedactor
 import com.tgvault.app.data.remote.ConnectionManager
 import com.tgvault.app.data.transfer.TransferNotifier
@@ -23,7 +28,7 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 
 @HiltAndroidApp
-class TgVaultApp : Application() {
+class TgVaultApp : Application(), SingletonImageLoader.Factory {
     @EntryPoint
     @InstallIn(SingletonComponent::class)
     interface BootstrapEntryPoint {
@@ -36,6 +41,8 @@ class TgVaultApp : Application() {
         fun indexBackupManager(): com.tgvault.app.core.indexbackup.IndexBackupManager
 
         fun trashCleanupScheduler(): TrashCleanupScheduler
+
+        fun thumbnailCache(): ThumbnailCache
 
         fun configRepository(): com.tgvault.app.domain.repository.ConfigRepository
     }
@@ -88,6 +95,18 @@ class TgVaultApp : Application() {
     private companion object {
         /** 10 phút sau thay đổi index cuối cùng (M8-2, PLAN). */
         const val BACKUP_DEBOUNCE_MS = 10 * 60 * 1000L
+    }
+
+    /** Coil3 gọi khi cần ImageLoader mặc định — đăng ký Fetcher thumbnail cho Node (M9-1). */
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        val cache =
+            EntryPointAccessors
+                .fromApplication(this, BootstrapEntryPoint::class.java)
+                .thumbnailCache()
+        return ImageLoader
+            .Builder(this)
+            .components { add(NodeThumbnailFetcher.Factory(cache)) }
+            .build()
     }
 
     private class ReleaseTree : Timber.Tree() {
