@@ -188,6 +188,21 @@ class NodeStreamDataSourceTest {
     }
 
     @Test
+    fun `đóng rồi mở lại vẫn đọc tiếp được (chu kỳ open-close của ExoPlayer)`() {
+        // ExoPlayer đóng DataSource mỗi khi buffer đầy rồi mở lại khi cần thêm dữ liệu —
+        // executor phải sống lại sau close, không được RejectedExecutionException.
+        val ds = newSource(FakeGateway())
+        ds.open(DataSpec(Uri.parse("tgvault://stream/n1")))
+        val buf = ByteArray(5)
+        ds.read(buf, 0, buf.size)
+        ds.close()
+
+        ds.open(DataSpec(Uri.parse("tgvault://stream/n1"), 5, androidx.media3.common.C.LENGTH_UNSET.toLong()))
+        assertArrayEquals(content.copyOfRange(5, content.size), readAll(ds))
+        ds.close()
+    }
+
+    @Test
     fun `cache LRU giữ tối đa số chunk cho phép`() {
         val gateway = FakeGateway()
         val dir = sharedDir()

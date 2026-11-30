@@ -8,6 +8,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -130,6 +132,18 @@ class PlayerViewModel
                     .build()
                     .apply {
                         setMediaSource(mediaSource)
+                        addListener(
+                            object : Player.Listener {
+                                override fun onPlayerError(error: PlaybackException) {
+                                    Timber.w(error, "phát stream lỗi")
+                                    _uiState.value =
+                                        _uiState.value.copy(
+                                            loading = false,
+                                            error = error.errorCodeName,
+                                        )
+                                }
+                            },
+                        )
                         prepare()
                         playWhenReady = true
                     }
@@ -141,6 +155,14 @@ class PlayerViewModel
                     isVideo = kind == FileUtils.MimeKind.VIDEO,
                     isAudio = kind == FileUtils.MimeKind.AUDIO,
                 )
+        }
+
+        /** Thử lại sau lỗi phát: dựng player + DataSource mới hoàn toàn. */
+        fun retry() {
+            player?.release()
+            player = null
+            _uiState.value = PlayerUiState(node = _uiState.value.node, loading = true)
+            loadAndPrepare()
         }
 
         override fun onCleared() {

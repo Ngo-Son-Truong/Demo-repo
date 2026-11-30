@@ -88,6 +88,12 @@ fun PlayerScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
+                        Spacer(Modifier.height(Spacing.x3))
+                        com.tgvault.app.core.designsystem.components.TgPrimaryButton(
+                            onClick = viewModel::retry,
+                        ) {
+                            Text(stringResource(R.string.player_retry))
+                        }
                     }
                 else ->
                     viewModel.player?.let { exo ->

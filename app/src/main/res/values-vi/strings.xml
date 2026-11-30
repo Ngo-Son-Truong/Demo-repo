@@ -181,4 +181,5 @@
     <string name="trash_delete_confirm_title">Xoá vĩnh viễn?</string>
     <string name="trash_delete_confirm_body">Mục này và nội dung bên trong sẽ bị xoá vĩnh viễn khỏi kho Telegram.</string>
     <string name="trash_banner">Mục trong thùng rác tự động xoá sau 30 ngày.</string>
+    <string name="player_retry">Thử lại</string>
 </resources>

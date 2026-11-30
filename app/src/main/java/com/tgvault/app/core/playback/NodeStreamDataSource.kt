@@ -51,7 +51,10 @@ class NodeStreamDataSource(
 
     /** chunk idx → tiến trình tải đang chạy (file .part, byte về dần). */
     private val partials = HashMap<Int, PartialChunk>()
-    private val streamExecutor = Executors.newCachedThreadPool()
+
+    // ExoPlayer đóng DataSource khi buffer đầy rồi MỞ LẠI cùng instance khi cần thêm dữ liệu —
+    // executor shutdown trong close() phải được dựng lại ở open() kế tiếp.
+    private var streamExecutor = Executors.newCachedThreadPool()
 
     /** Trạng thái một chunk đang tải dở — reader chờ trên [lock] khi cần byte chưa về. */
     private inner class PartialChunk(
@@ -102,6 +105,9 @@ class NodeStreamDataSource(
         val total = node.sizeBytes
         position = dataSpec.position.coerceIn(0L, total)
         bytesRemaining = total - position
+        if (streamExecutor.isShutdown) {
+            streamExecutor = Executors.newCachedThreadPool()
+        }
         opened = true
         return bytesRemaining
     }
@@ -214,13 +220,27 @@ class NodeStreamDataSource(
             runBlocking {
                 val fileId = chunk.tgFileId ?: throw IOException("chunk $chunkIdx chưa có fileId")
                 val path = gateway.resolveFilePath(fileId)
-                holder.partFile.outputStream().use { rawOut ->
-                    val sink = CountingOutputStream(rawOut, holder)
-                    if (cipher == null) {
-                        gateway.download(path, sink, 0L until chunk.plainSizeBytes)
-                        sink.flush()
+                // Resume: .part còn sót từ lần tải trước → tải tiếp từ byte đã có
+                // (chỉ plaintext; luồng mã hoá Tink bắt buộc đọc lại từ đầu).
+                val resumeFrom =
+                    if (cipher == null && holder.partFile.exists()) {
+                        holder.partFile.length().coerceIn(0L, chunk.plainSizeBytes)
                     } else {
-                        downloadEncrypted(path, chunkIdx, sink)
+                        0L
+                    }
+                if (resumeFrom == chunk.plainSizeBytes) {
+                    holder.available = resumeFrom
+                } else {
+                    val append = resumeFrom > 0
+                    java.io.FileOutputStream(holder.partFile, append).use { rawOut ->
+                        val sink = CountingOutputStream(rawOut, holder)
+                        if (append) holder.available = resumeFrom
+                        if (cipher == null) {
+                            gateway.download(path, sink, resumeFrom until chunk.plainSizeBytes)
+                            sink.flush()
+                        } else {
+                            downloadEncrypted(path, chunkIdx, sink)
+                        }
                     }
                 }
             }
@@ -318,7 +338,9 @@ class NodeStreamDataSource(
                 f.name.startsWith("chunk_") && f.extension != "tmp" && f.extension != "part"
             } ?: return
         if (files.size <= MAX_CACHED_CHUNKS) return
+        val activeName = "chunk_$currentChunkIdx"
         files.sortedBy { it.lastModified() }
+            .filter { it.name != activeName }
             .take(files.size - MAX_CACHED_CHUNKS)
             .forEach { it.delete() }
     }
