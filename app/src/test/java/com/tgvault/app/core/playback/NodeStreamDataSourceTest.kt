@@ -88,8 +88,8 @@ class NodeStreamDataSourceTest {
 
     /** Gateway giả: resolveFilePath trả chính fileId; download ghi đúng đoạn byte theo range. */
     private inner class FakeGateway : TelegramGateway {
-        @Volatile
-        var downloadCalls = 0
+        // AtomicInteger: các đoạn tải SONG SONG cùng tăng — biến thường bị mất cập nhật
+        val downloadCalls = java.util.concurrent.atomic.AtomicInteger(0)
 
         override suspend fun download(
             filePath: String,
@@ -97,7 +97,7 @@ class NodeStreamDataSourceTest {
             range: LongRange?,
             onProgress: (bytesWritten: Long) -> Unit,
         ) {
-            downloadCalls++
+            downloadCalls.incrementAndGet()
             val idx = filePath.removePrefix("file-").toInt()
             val start = idx * chunkSize
             val len = chunks[idx].plainSizeBytes.toInt()
@@ -218,7 +218,7 @@ class NodeStreamDataSourceTest {
         ds.open(DataSpec(Uri.parse("tgvault://stream/n1")))
         assertArrayEquals(content, readAll(ds))
         ds.close()
-        assertEquals(11, gateway.downloadCalls)
+        assertEquals(11, gateway.downloadCalls.get())
     }
 
     @Test
@@ -231,7 +231,7 @@ class NodeStreamDataSourceTest {
         ds.open(DataSpec(Uri.parse("tgvault://stream/n1")))
         val buf = ByteArray(1)
         ds.read(buf, 0, 1)
-        waitUntil { gateway.downloadCalls >= 2 }
+        waitUntil { gateway.downloadCalls.get() >= 2 }
         ds.close()
     }
 
