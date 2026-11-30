@@ -233,7 +233,7 @@ class NodeStreamDataSource(
     }
 
     /** Ciphertext → ống → Tink giải mã streaming thẳng xuống sink (plaintext về dần). */
-    private fun downloadEncrypted(
+    private suspend fun downloadEncrypted(
         path: String,
         chunkIdx: Int,
         sink: OutputStream,
