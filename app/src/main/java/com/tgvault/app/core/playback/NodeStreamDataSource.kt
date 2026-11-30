@@ -558,12 +558,14 @@ class NodeStreamDataSource(
         var total = files.sumOf { it.length() }
         if (total <= maxCacheBytes) return
         val activeName = "chunk_$currentChunkIdx"
-        for (f in files.sortedBy { it.lastModified() }) {
-            if (total <= maxCacheBytes) break
-            if (f.name == activeName) continue
-            total -= f.length()
-            f.delete()
-        }
+        files.sortedBy { it.lastModified() }
+            .filter { it.name != activeName }
+            .forEach { f ->
+                if (total > maxCacheBytes) {
+                    total -= f.length()
+                    f.delete()
+                }
+            }
     }
 
     private fun chunkFile(idx: Int) = File(nodeCacheDir, "chunk_$idx")
