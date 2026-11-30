@@ -547,6 +547,7 @@ class NodeStreamDataSource(
      * mới xoá chunk cũ nhất (bỏ qua chunk đang đọc). Giới hạn theo SỐ chunk như trước
      * sẽ xoá mất chunk đã tải trong chuỗi tải-trọn-file rồi phải tải lại — lặp vô hạn.
      */
+    @Synchronized
     private fun evictOldChunks() {
         val files =
             nodeCacheDir.listFiles { f ->
