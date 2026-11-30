@@ -1,5 +1,6 @@
 package com.tgvault.app.feature.settings
 
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,7 +54,9 @@ import com.tgvault.app.feature.settings.SettingsViewModel.BackupMessage
 fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
     rootViewModel: RootViewModel =
-        hiltViewModel(viewModelStoreOwner = checkNotNull(LocalActivity.current)),
+        hiltViewModel(
+            viewModelStoreOwner = checkNotNull(LocalActivity.current) as ComponentActivity,
+        ),
 ) {
     val config by viewModel.config.collectAsStateWithLifecycle()
     Column(
