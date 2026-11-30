@@ -29,7 +29,7 @@ android {
     }
 
     signingConfigs {
-        debug {
+        named("debug") {
             // Keystore CỐ ĐỊNH commit kèm repo (DEMO): mọi build local + CI ký cùng một
             // khoá → APK từ GitHub Release cài ĐÈ qua in-app update không lỗi
             // "package conflicts". KHÔNG áp dụng cho app phát hành thật (khoá lộ =
