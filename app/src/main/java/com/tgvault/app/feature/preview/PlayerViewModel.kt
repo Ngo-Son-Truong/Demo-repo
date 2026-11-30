@@ -172,14 +172,15 @@ class PlayerViewModel
         }
 
         private companion object {
-            const val MIN_BUFFER_MS = 8_000
-            const val MAX_BUFFER_MS = 30_000
+            /** Đệm trước 20s: mạng khựng nhịp ngắn không chạm đáy buffer. */
+            const val MIN_BUFFER_MS = 20_000
+            const val MAX_BUFFER_MS = 50_000
 
             /** Chỉ cần ~0,7s dữ liệu là bắt đầu phát (mặc định 2,5s). */
             const val BUFFER_FOR_PLAYBACK_MS = 700
             const val BUFFER_FOR_REBUFFER_MS = 1_500
 
-            /** Buffer RAM lớn (32MB) — load task sống lâu, ít chu kỳ đóng/mở DataSource. */
-            const val TARGET_BUFFER_BYTES = 32 * 1024 * 1024
+            /** Buffer RAM lớn (64MB) — đủ giữ 20s+ video bitrate cao, load task sống lâu. */
+            const val TARGET_BUFFER_BYTES = 64 * 1024 * 1024
         }
     }

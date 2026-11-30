@@ -87,6 +87,7 @@ class NodeStreamDataSourceTest {
 
     /** Gateway giả: resolveFilePath trả chính fileId; download ghi đúng đoạn byte theo range. */
     private inner class FakeGateway : TelegramGateway {
+        @Volatile
         var downloadCalls = 0
 
         override suspend fun download(
@@ -200,6 +201,33 @@ class NodeStreamDataSourceTest {
         ds.open(DataSpec(Uri.parse("tgvault://stream/n1"), 5, androidx.media3.common.C.LENGTH_UNSET.toLong()))
         assertArrayEquals(content.copyOfRange(5, content.size), readAll(ds))
         ds.close()
+    }
+
+    @Test
+    fun `prefetch chunk kế ngay khi chunk hiện tại đã tải xong — không đợi tới ranh giới`() {
+        // Chống khựng ở ranh giới chunk: chunk 1 phải bắt đầu tải ngay sau khi chunk 0
+        // cache đủ, dù playback mới đọc 1 byte (code cũ đợi tới byte cuối chunk 0).
+        val gateway = FakeGateway()
+        sharedDir().listFiles()?.forEach { it.delete() }
+        val ds = newSource(gateway)
+        ds.open(DataSpec(Uri.parse("tgvault://stream/n1")))
+        val buf = ByteArray(1)
+        ds.read(buf, 0, 1)
+        waitUntil { gateway.downloadCalls >= 2 }
+        ds.close()
+    }
+
+    private fun waitUntil(
+        timeoutMs: Long = 5_000,
+        cond: () -> Boolean,
+    ) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!cond()) {
+            if (System.currentTimeMillis() > deadline) {
+                throw AssertionError("hết thời gian chờ điều kiện prefetch")
+            }
+            Thread.sleep(20)
+        }
     }
 
     @Test

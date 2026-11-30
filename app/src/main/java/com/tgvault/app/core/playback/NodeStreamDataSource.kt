@@ -49,6 +49,10 @@ class NodeStreamDataSource(
     private var currentReader: RandomAccessFile? = null
     private var currentChunkIdx = -1
 
+    /** Chống spam prefetch: chunk kế đã được xếp hàng trong phiên open() hiện tại. */
+    @Volatile
+    private var lastPrefetchIdx = -1
+
     /** chunk idx → tiến trình tải đang chạy (file .part, byte về dần). */
     private val partials = HashMap<Int, PartialChunk>()
 
@@ -108,6 +112,7 @@ class NodeStreamDataSource(
         if (streamExecutor.isShutdown) {
             streamExecutor = Executors.newCachedThreadPool()
         }
+        lastPrefetchIdx = -1
         opened = true
         return bytesRemaining
     }
@@ -150,8 +155,12 @@ class NodeStreamDataSource(
         position += got
         bytesRemaining -= got
 
-        // Hết phần đã cache của chunk hiện tại gần cuối → prefetch chunk kế (nếu có)
-        if (within + got >= chunkLen && chunkIdx + 1 < chunks.size) {
+        // Prefetch SỚM chunk kế — hai nhịp:
+        //  (a) chunk hiện tại đã cache đủ → mạng đang rảnh, tải trước chunk kế NGAY,
+        //      không đợi tới byte cuối (trước đây chỉ prefetch ở ranh giới → chunk kế
+        //      bắt đầu tải đúng lúc playback cần nó → khựng 1-2s ở mỗi ranh giới);
+        //  (b) chạm byte cuối chunk hiện tại → fallback nếu (a) chưa kịp chạy.
+        if (chunkIdx + 1 < chunks.size && (isComplete(chunkIdx) || within + got >= chunkLen)) {
             prefetch(chunkIdx + 1)
         }
         return got
@@ -306,6 +315,13 @@ class NodeStreamDataSource(
             }
             // renameTo thất bại: giữ .part — lần sau resumeFrom == full → thử rename lại
             holder.finishOk()
+            // Prefetch DÂY CHUYỀN: chunk này vừa đủ → tải tiếp chunk kế nếu nó vẫn nằm
+            // sát vị trí đang phát. Pipeline luôn chạy trước playback 1-2 chunk lúc mạng
+            // rảnh, nhưng không tải lan ra xa vô hạn (tua xa/đóng stream thì dừng chuỗi).
+            val next = chunkIdx + 1
+            if (next < chunks.size && next - currentChunkIdx in 1..PREFETCH_AHEAD_CHUNKS) {
+                prefetch(next)
+            }
         } else {
             // Thiếu byte (đứt mạng): giữ .part để resume; fail holder để reader/report lỗi
             holder.fail(IOException("chunk $chunkIdx tải thiếu: ${holder.available}/${chunk.plainSizeBytes}"))
@@ -314,6 +330,8 @@ class NodeStreamDataSource(
     }
 
     private fun prefetch(nextIdx: Int) {
+        if (lastPrefetchIdx == nextIdx || isComplete(nextIdx)) return
+        lastPrefetchIdx = nextIdx
         prefetchExecutor.execute {
             runCatching { ensureStreaming(nextIdx) }
                 .onFailure { Timber.w(it, "prefetch chunk %d lỗi", nextIdx) }
@@ -411,7 +429,11 @@ class NodeStreamDataSource(
     }
 
     companion object {
-        const val MAX_CACHED_CHUNKS = 3
+        /** Tối đa 4 chunk cache (đang phát + tối đa 2 chunk prefetch + dư 1). */
+        const val MAX_CACHED_CHUNKS = 4
+
+        /** Prefetch dây chuyền chỉ lan tối đa 2 chunk phía trước vị trí đang phát. */
+        private const val PREFETCH_AHEAD_CHUNKS = 2
         private const val PIPE_BUFFER_BYTES = 512 * 1024
     }
 }
