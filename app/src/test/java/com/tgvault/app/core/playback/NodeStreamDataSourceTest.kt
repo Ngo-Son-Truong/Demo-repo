@@ -154,6 +154,7 @@ class NodeStreamDataSourceTest {
     private fun newSource(
         gateway: TelegramGateway,
         segmentSize: Long = NodeStreamDataSource.SEGMENT_SIZE_BYTES,
+        maxCacheBytes: Long = NodeStreamDataSource.MAX_CACHE_BYTES,
     ): NodeStreamDataSource =
         NodeStreamDataSource(
             node = node,
@@ -162,6 +163,7 @@ class NodeStreamDataSourceTest {
             nodeCacheDir = sharedDir(),
             prefetchExecutor = Executor { it.run() },
             segmentSizeBytes = segmentSize,
+            maxCacheBytes = maxCacheBytes,
         )
 
     private fun sharedDir(): java.io.File = sharedCacheDir
@@ -249,21 +251,41 @@ class NodeStreamDataSourceTest {
     }
 
     @Test
-    fun `cache LRU giữ tối đa số chunk cho phép`() {
+    fun `tải trọn video — đọc xong chunk đầu, dây chuyền tự tải hết phần còn lại`() {
+        // Mượt triệt để: chỉ cần đọc chunk 0, overlap 50% + dây chuyền finishChunk
+        // phải tự tải nốt chunk 1..3 mà không chờ playback đụng tới.
+        val gateway = FakeGateway()
+        sharedDir().listFiles()?.forEach { it.delete() }
+        val ds = newSource(gateway)
+        ds.open(DataSpec(Uri.parse("tgvault://stream/n1")))
+        val buf = ByteArray(chunkSize)
+        var read = 0
+        while (read < chunkSize) {
+            val got = ds.read(buf, read, chunkSize - read)
+            if (got <= 0) break
+            read += got
+        }
+        waitUntil { gateway.downloadCalls.get() >= chunkCount }
+        ds.close()
+    }
+
+    @Test
+    fun `cache theo tổng dung lượng — vượt giới hạn thì xoá chunk cũ nhất`() {
         val gateway = FakeGateway()
         val dir = sharedDir()
-        // Dọn chunk cũ từ test trước (dùng chung thư mục) — tránh LRU đếm lẫn
         dir.listFiles()?.forEach { it.delete() }
-        val ds = newSource(gateway)
+        // Giới hạn 20 byte < tổng 30 byte → chunk cũ bị xoá dần, chunk mới nhất còn nguyên
+        val ds = newSource(gateway, maxCacheBytes = 20)
         ds.open(DataSpec(Uri.parse("tgvault://stream/n1")))
         readAll(ds)
         ds.close()
-        // Chỉ đếm chunk HOÀN CHỈNH — .part/.prog của chunk cuối có thể chưa kịp
-        // rename/dọn tại thời điểm đọc xong (race vô hại với luồng tải ngầm).
+        // Chờ chunk cuối rename xong (rename xong mới chạy evict)
+        waitUntil { java.io.File(dir, "chunk_3").exists() }
         val cached =
             dir.listFiles { f ->
                 f.name.startsWith("chunk_") && f.extension != "part" && f.extension != "prog"
             }!!.toList()
-        assertTrue(cached.size <= NodeStreamDataSource.MAX_CACHED_CHUNKS)
+        assertTrue(cached.sumOf { it.length() } <= 20)
+        assertTrue(cached.any { it.name == "chunk_3" })
     }
 }

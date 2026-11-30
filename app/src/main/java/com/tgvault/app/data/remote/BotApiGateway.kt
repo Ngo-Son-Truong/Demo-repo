@@ -346,7 +346,9 @@ class BotApiGateway(
         const val ALLOWED_UPDATES = """["my_chat_member","channel_post"]"""
         const val STATUS_ADMINISTRATOR = "administrator"
 
-        const val MAX_PARALLEL_DOWNLOADS = 3
+        // Streaming tải đa luồng: 4-7 đoạn/chunk × 2 chunk chồng nhau + thumbnail…
+        // 3 permit cũ bóp nghẹt song song hoá (nguồn gốc khựng định kỳ).
+        const val MAX_PARALLEL_DOWNLOADS = 12
         const val MAX_RATE_LIMIT_RETRIES = 10
         const val COPY_BUFFER_SIZE = 64 * 1024
 

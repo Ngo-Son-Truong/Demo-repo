@@ -90,6 +90,7 @@ class PlayerViewModel
                             streamCacheRoot = File(context.cacheDir, "stream"),
                             cipher = cipher,
                         )
+                    streamFactory = dataSourceFactory
                     prepare(node, dataSourceFactory, kind)
                 } catch (e: Exception) {
                     Timber.w(e, "không mở được stream")
@@ -158,8 +159,13 @@ class PlayerViewModel
                 )
         }
 
+        /** Factory của stream đang phát — giữ tham chiếu để shutdown download ngầm khi huỷ. */
+        private var streamFactory: com.tgvault.app.core.playback.NodeStreamDataSource.Factory? = null
+
         /** Thử lại sau lỗi phát: dựng player + DataSource mới hoàn toàn. */
         fun retry() {
+            streamFactory?.shutdown() // dừng download ngầm của stream cũ
+            streamFactory = null
             player?.release()
             player = null
             _uiState.value = PlayerUiState(node = _uiState.value.node, loading = true)
@@ -167,6 +173,8 @@ class PlayerViewModel
         }
 
         override fun onCleared() {
+            streamFactory?.shutdown()
+            streamFactory = null
             player?.release()
             player = null
         }

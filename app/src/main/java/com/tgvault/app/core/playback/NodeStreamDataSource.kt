@@ -35,7 +35,10 @@ import kotlin.concurrent.thread
  *   đứt giữa chừng resume đúng từng đoạn (kể cả khi .part là file sparse).
  * - Chunk tải qua Range request (Telegram hỗ trợ 206 — đã xác minh Q6), cache đĩa
  *   `cacheDir/stream/<nodeId>/`, LRU giữ tối đa [MAX_CACHED_CHUNKS] chunk.
- * - Prefetch chunk kế tiếp ở nền để phát mượt; tua ngược không tải lại nếu còn cache.
+ * - TẢI TRỌN VIDEO tối đa song song: chunk xong → nối dây chuyền tải chunk kế TỚI HẾT
+ *   file; chunk kế còn khởi động sớm khi chunk hiện tại được 50%. Cache theo TỔNG DUNG
+ *   LƯỢNG [MAX_CACHE_BYTES] (không giới hạn số chunk — tránh xoá rồi phải tải lại).
+ *   Dừng hẳn khi [shutdown] bật (player bị huỷ — khác với close() của load task).
  *
  * Node mã hoá (M7-2): ciphertext chảy qua ống (PipedInput/Output) → Tink giải mã streaming
  * thẳng xuống file cache plaintext — không còn pha "tải xong rồi giải mã" hai bước.
@@ -51,6 +54,9 @@ class NodeStreamDataSource(
     private val prefetchExecutor: Executor,
     private val cipher: com.tgvault.app.core.crypto.NodeCipher? = null,
     private val segmentSizeBytes: Long = SEGMENT_SIZE_BYTES,
+    private val maxCacheBytes: Long = MAX_CACHE_BYTES,
+    private val shutdown: java.util.concurrent.atomic.AtomicBoolean =
+        java.util.concurrent.atomic.AtomicBoolean(false),
 ) : DataSource {
     private var opened = false
     private var position = 0L
@@ -91,6 +97,7 @@ class NodeStreamDataSource(
         private var segSize = 0L
         private var segTotal = 0L
         private var pendingFlush = 0L
+        private var overlapFired = false
 
         fun fail(cause: Throwable) {
             synchronized(lock) {
@@ -171,6 +178,7 @@ class NodeStreamDataSource(
             seg: Int,
             count: Int,
         ) {
+            var fireOverlap = false
             synchronized(lock) {
                 val counts = segWritten ?: return
                 counts[seg] += count
@@ -180,8 +188,15 @@ class NodeStreamDataSource(
                     writeProgressLocked()
                     pendingFlush = 0
                 }
+                // Chunk tải được 50% → khởi động chunk kế NGAY (2 chunk chồng nhau,
+                // gấp đôi số kết nối đang hút băng thông thay vì chờ tải xong hẳn).
+                if (!overlapFired && segTotal > 0 && available * 2 >= segTotal) {
+                    overlapFired = true
+                    fireOverlap = true
+                }
                 lock.notifyAll()
             }
+            if (fireOverlap && idx + 1 < chunks.size && !shutdown.get()) prefetch(idx + 1)
         }
 
         /** Ghi tiến độ đoạn ra sidecar (gọi khi kết thúc/lỗi để resume chính xác). */
@@ -407,6 +422,7 @@ class NodeStreamDataSource(
                 if (holder.segmentRemaining(seg) <= 0) continue
                 jobs +=
                     async(Dispatchers.IO) {
+                        if (shutdown.get()) throw IOException("stream đã đóng (player release)")
                         val offset = seg * segSize + holder.segmentWritten(seg)
                         val segEnd = minOf((seg + 1) * segSize, total)
                         RandomAccessFile(holder.partFile, "rw").use { raf ->
@@ -496,11 +512,11 @@ class NodeStreamDataSource(
             }
             // renameTo thất bại: giữ .part — lần sau resumeFrom == full → thử rename lại
             holder.finishOk()
-            // Prefetch DÂY CHUYỀN: chunk này vừa đủ → tải tiếp chunk kế nếu nó vẫn nằm
-            // sát vị trí đang phát. Pipeline luôn chạy trước playback 1-2 chunk lúc mạng
-            // rảnh, nhưng không tải lan ra xa vô hạn (tua xa/đóng stream thì dừng chuỗi).
+            // DÂY CHUYỀN TỚI HẾT FILE: tải trọn video nhanh nhất có thể — playback chỉ
+            // đọc từ cache lớn dần, không bao giờ chờ mạng ở ranh giới chunk. Dừng khi
+            // player bị huỷ (shutdown) — tránh tốn băng thông sau khi người dùng thoát.
             val next = chunkIdx + 1
-            if (next < chunks.size && next - currentChunkIdx in 1..PREFETCH_AHEAD_CHUNKS) {
+            if (next < chunks.size && !shutdown.get()) {
                 prefetch(next)
             }
         } else {
@@ -526,7 +542,11 @@ class NodeStreamDataSource(
         return if (f.exists()) f.length() else -1L
     }
 
-    /** LRU: giữ tối đa MAX_CACHED_CHUNKS chunk, xoá chunk cũ nhất theo lastModified. */
+    /**
+     * LRU theo TỔNG DUNG LƯỢNG: giữ trọn video trong cache, chỉ khi vượt [maxCacheBytes]
+     * mới xoá chunk cũ nhất (bỏ qua chunk đang đọc). Giới hạn theo SỐ chunk như trước
+     * sẽ xoá mất chunk đã tải trong chuỗi tải-trọn-file rồi phải tải lại — lặp vô hạn.
+     */
     private fun evictOldChunks() {
         val files =
             nodeCacheDir.listFiles { f ->
@@ -535,12 +555,15 @@ class NodeStreamDataSource(
                     f.extension != "part" &&
                     f.extension != "prog"
             } ?: return
-        if (files.size <= MAX_CACHED_CHUNKS) return
+        var total = files.sumOf { it.length() }
+        if (total <= maxCacheBytes) return
         val activeName = "chunk_$currentChunkIdx"
-        files.sortedBy { it.lastModified() }
-            .filter { it.name != activeName }
-            .take(files.size - MAX_CACHED_CHUNKS)
-            .forEach { it.delete() }
+        for (f in files.sortedBy { it.lastModified() }) {
+            if (total <= maxCacheBytes) break
+            if (f.name == activeName) continue
+            total -= f.length()
+            f.delete()
+        }
     }
 
     private fun chunkFile(idx: Int) = File(nodeCacheDir, "chunk_$idx")
@@ -601,6 +624,13 @@ class NodeStreamDataSource(
         // Executor dùng chung cho mọi DataSource của node này; player release → DataSource đóng.
         private val executor: Executor = Executors.newSingleThreadExecutor()
 
+        /** Bật khi player bị HUỶ hẳn (retry/onCleared) → mọi download ngầm dừng, không tải tiếp. */
+        private val shutdown = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        fun shutdown() {
+            shutdown.set(true)
+        }
+
         override fun createDataSource(): DataSource =
             NodeStreamDataSource(
                 node = node,
@@ -609,15 +639,13 @@ class NodeStreamDataSource(
                 nodeCacheDir = File(streamCacheRoot, node.id),
                 prefetchExecutor = executor,
                 cipher = cipher,
+                shutdown = shutdown,
             )
     }
 
     companion object {
-        /** Tối đa 4 chunk cache (đang phát + tối đa 2 chunk prefetch + dư 1). */
-        const val MAX_CACHED_CHUNKS = 4
-
-        /** Prefetch dây chuyền chỉ lan tối đa 2 chunk phía trước vị trí đang phát. */
-        private const val PREFETCH_AHEAD_CHUNKS = 2
+        /** Cache stream tối đa 3 GiB/node — đủ giữ trọn video thông thường. */
+        const val MAX_CACHE_BYTES = 3L * 1024 * 1024 * 1024
 
         /** Đoạn tải song song 5 MiB — chunk 19 MiB = 4 kết nối đồng thời. */
         const val SEGMENT_SIZE_BYTES = 5L * 1024 * 1024
