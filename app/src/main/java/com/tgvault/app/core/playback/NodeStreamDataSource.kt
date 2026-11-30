@@ -90,6 +90,12 @@ class NodeStreamDataSource(
                 lock.notifyAll()
             }
         }
+
+        /** Còn phải chờ byte: chưa đủ, chưa xong, chưa lỗi và stream còn mở. */
+        fun waitingForMore(
+            need: Long,
+            streamOpened: Boolean,
+        ): Boolean = available < need && !done && failure == null && streamOpened
     }
 
     override fun open(dataSpec: DataSpec): Long {
@@ -157,7 +163,7 @@ class NodeStreamDataSource(
         if (isComplete(chunkIdx)) return chunkLen
         val holder = ensureStreaming(chunkIdx)
         synchronized(holder.lock) {
-            while (holder.available < need && !holder.done && holder.failure == null && opened) {
+            while (holder.waitingForMore(need, opened)) {
                 holder.lock.wait()
             }
             holder.failure?.let { throw it }
@@ -214,7 +220,7 @@ class NodeStreamDataSource(
                         gateway.download(path, sink, 0L until chunk.plainSizeBytes)
                         sink.flush()
                     } else {
-                        downloadEncrypted(path, chunkIdx, chunk, sink)
+                        downloadEncrypted(path, chunkIdx, sink)
                     }
                 }
             }
@@ -230,7 +236,6 @@ class NodeStreamDataSource(
     private fun downloadEncrypted(
         path: String,
         chunkIdx: Int,
-        chunk: Chunk,
         sink: OutputStream,
     ) {
         val aad = com.tgvault.app.core.crypto.CryptoScheme.chunkAad(node.id, chunkIdx, node.chunkCount)

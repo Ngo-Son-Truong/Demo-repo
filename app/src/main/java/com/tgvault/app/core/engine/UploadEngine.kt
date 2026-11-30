@@ -45,7 +45,6 @@ class UploadEngine
         private val timeProvider: TimeProvider,
         private val configRepository: com.tgvault.app.domain.repository.ConfigRepository,
         private val cryptoManager: com.tgvault.app.core.crypto.CryptoManager,
-        private val thumbnailCache: com.tgvault.app.core.thumb.ThumbnailCache,
     ) : TransferEngine {
         /** Chạy tới khi DONE/FAILED/CANCELLED. Trả true nếu DONE. */
         override suspend fun run(transferId: String): Boolean {
@@ -147,22 +146,7 @@ class UploadEngine
                 }
 
                 val digest = sha.digest().joinToString("") { "%02x".format(it) }
-                val totalChunks = chunkDao.forNode(node.id).count { it.tgFileId != null }
-                db.withTransaction {
-                    nodeDao.updateUploadMeta(
-                        id = node.id,
-                        sha256 = digest,
-                        chunkCount = totalChunks,
-                        chunkSize = node.chunkSize,
-                        status = NodeStatus.READY.name,
-                        modifiedAt = timeProvider.nowMillis(),
-                    )
-                    transferDao.updateState(transferId, TransferState.DONE.name, timeProvider.nowMillis())
-                }
-                // M9-1: sinh thumbnail ngay từ file nguồn cục bộ (ảnh mọi kích thước) — khỏi tải lại
-                if (com.tgvault.app.core.thumb.ThumbnailCache.isImage(node.mimeType)) {
-                    thumbnailCache.putFromFile(node.id, transfer.stagingPath)
-                }
+                finalizeUpload(node, transfer, digest)
                 return true
             } catch (e: CancellationException) {
                 // Hệ thống dừng coroutine (constraint/timeout/kill) HOẶC huỷ từ ngoài —
@@ -211,6 +195,41 @@ class UploadEngine
                 i++
             }
             return result
+        }
+
+        /** Ghi trạng thái DONE + READY trong 1 transaction, rồi sinh thumbnail ảnh từ nguồn cục bộ (M9-1). */
+        private suspend fun finalizeUpload(
+            node: com.tgvault.app.data.local.entity.NodeEntity,
+            transfer: com.tgvault.app.data.local.entity.TransferEntity,
+            digest: String,
+        ) {
+            val totalChunks = chunkDao.forNode(node.id).count { it.tgFileId != null }
+            db.withTransaction {
+                nodeDao.updateUploadMeta(
+                    id = node.id,
+                    sha256 = digest,
+                    chunkCount = totalChunks,
+                    chunkSize = node.chunkSize,
+                    status = NodeStatus.READY.name,
+                    modifiedAt = timeProvider.nowMillis(),
+                )
+                transferDao.updateState(transfer.id, TransferState.DONE.name, timeProvider.nowMillis())
+            }
+            if (com.tgvault.app.core.thumb.ThumbnailCache.isImage(node.mimeType)) {
+                runCatching {
+                    dagger.hilt.android.EntryPointAccessors
+                        .fromApplication(context, ThumbnailDeps::class.java)
+                        .thumbnailCache()
+                        .putFromFile(node.id, transfer.stagingPath)
+                }.onFailure { Timber.w(it, "sinh thumbnail lúc upload lỗi") }
+            }
+        }
+
+        /** Lấy ThumbnailCache lười qua EntryPoint — giữ constructor gọn (detekt LongParameterList). */
+        @dagger.hilt.EntryPoint
+        @dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+        interface ThumbnailDeps {
+            fun thumbnailCache(): com.tgvault.app.core.thumb.ThumbnailCache
         }
 
         private suspend fun ensureNotCancelled(transferId: String) {

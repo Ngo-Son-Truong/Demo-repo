@@ -54,26 +54,37 @@ class ThumbnailCache
          */
         suspend fun get(node: Node): Bitmap? {
             if (!isImage(node.mimeType)) return null
-            memoryCache.get(node.id)?.let { return it }
-            val diskFile = File(thumbDir, "${node.id}.webp")
-            if (diskFile.exists()) {
-                BitmapFactory.decodeFile(diskFile.absolutePath)?.let { bmp ->
-                    memoryCache.put(node.id, bmp)
-                    return bmp
-                }
-                diskFile.delete()
-            }
+            readCached(node.id)?.let { return it }
             // Chỉ tải lại từ Telegram khi ảnh ≤ 1 chunk; nhiều chunk mà không có cache → icon
             if (node.chunkCount != 1) return null
-            val bmp = runCatching { loadAndDecode(node) }.getOrNull() ?: return null
+            val bmp = runCatching { loadAndDecode(node) }.getOrNull()
+            if (bmp != null) {
+                storeDisk(node.id, bmp)
+                memoryCache.put(node.id, bmp)
+            }
+            return bmp
+        }
+
+        /** Bộ nhớ → đĩa; đọc đĩa trúng thì nạp lại vào bộ nhớ. */
+        private fun readCached(nodeId: String): Bitmap? {
+            memoryCache.get(nodeId)?.let { return it }
+            val diskFile = File(thumbDir, "$nodeId.webp")
+            if (!diskFile.exists()) return null
+            val bmp = BitmapFactory.decodeFile(diskFile.absolutePath)
+            if (bmp == null) diskFile.delete() else memoryCache.put(nodeId, bmp)
+            return bmp
+        }
+
+        private fun storeDisk(
+            nodeId: String,
+            bmp: Bitmap,
+        ) {
             runCatching {
                 thumbDir.mkdirs()
-                diskFile.outputStream().use { out ->
+                File(thumbDir, "$nodeId.webp").outputStream().use { out ->
                     bmp.compress(webpFormat(), WEBP_QUALITY, out)
                 }
             }
-            memoryCache.put(node.id, bmp)
-            return bmp
         }
 
         fun invalidate(nodeId: String) {
@@ -101,10 +112,7 @@ class ThumbnailCache
                 val opts = BitmapFactory.Options().apply { inSampleSize = sample }
                 val decoded = BitmapFactory.decodeFile(sourcePath, opts) ?: return
                 val bmp = scaleDown(decoded)
-                thumbDir.mkdirs()
-                File(thumbDir, "$nodeId.webp").outputStream().use { out ->
-                    bmp.compress(webpFormat(), WEBP_QUALITY, out)
-                }
+                storeDisk(nodeId, bmp)
                 memoryCache.put(nodeId, bmp)
             }
         }
