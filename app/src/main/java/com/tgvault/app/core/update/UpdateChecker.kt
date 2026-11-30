@@ -61,7 +61,8 @@ class UpdateChecker
                     .header("Accept", "application/vnd.github+json")
                     .build()
             return client.newCall(request).execute().use { resp ->
-                if (resp.isSuccessful) parseRelease(resp.body.string()) else null
+                val body = if (resp.isSuccessful) resp.body?.string() else null
+                if (body != null) parseRelease(body) else null
             }
         }
 
