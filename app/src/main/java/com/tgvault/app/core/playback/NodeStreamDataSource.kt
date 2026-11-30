@@ -8,6 +8,9 @@ import androidx.media3.datasource.DataSpec
 import com.tgvault.app.data.remote.TelegramGateway
 import com.tgvault.app.domain.model.Chunk
 import com.tgvault.app.domain.model.Node
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import java.io.File
@@ -25,6 +28,11 @@ import kotlin.concurrent.thread
  * - Vị trí đọc → (chunk idx, offset trong chunk) theo chunkSize đều (chunk cuối ngắn hơn).
  * - READ-THROUGH: chunk đang tải vẫn đọc được — byte nào về tới đâu phát tới đó
  *   (không chờ trọn chunk 19 MiB như trước), cache dần vào `chunk_N.part` → đủ thì đổi tên.
+ * - TẢI ĐA LUỒNG: mỗi chunk chia thành nhiều đoạn [SEGMENT_SIZE_BYTES] tải SONG SONG bằng
+ *   Range request (Telegram DC xa → 1 kết nối TCP bị giới hạn bởi RTT; 4 kết nối thường
+ *   nhanh gấp 3-4 lần). Byte chỉ báo "sẵn sàng" theo prefix liên tục nên playback vẫn tuần
+ *   tự, chất lượng file gốc không đổi. Tiến độ từng đoạn lưu sidecar `chunk_N.prog` →
+ *   đứt giữa chừng resume đúng từng đoạn (kể cả khi .part là file sparse).
  * - Chunk tải qua Range request (Telegram hỗ trợ 206 — đã xác minh Q6), cache đĩa
  *   `cacheDir/stream/<nodeId>/`, LRU giữ tối đa [MAX_CACHED_CHUNKS] chunk.
  * - Prefetch chunk kế tiếp ở nền để phát mượt; tua ngược không tải lại nếu còn cache.
@@ -42,6 +50,7 @@ class NodeStreamDataSource(
     private val nodeCacheDir: File,
     private val prefetchExecutor: Executor,
     private val cipher: com.tgvault.app.core.crypto.NodeCipher? = null,
+    private val segmentSizeBytes: Long = SEGMENT_SIZE_BYTES,
 ) : DataSource {
     private var opened = false
     private var position = 0L
@@ -66,7 +75,9 @@ class NodeStreamDataSource(
     ) {
         val lock = Object()
         val partFile = File(nodeCacheDir, "chunk_$idx.part")
+        val progressFile = File(nodeCacheDir, "chunk_$idx.prog")
 
+        /** Số byte plaintext SẴN SÀNG = prefix liên tục (đoạn 0..k đã đủ + đoạn k+1 một phần). */
         @Volatile
         var available = 0L
 
@@ -76,6 +87,11 @@ class NodeStreamDataSource(
         @Volatile
         var failure: IOException? = null
 
+        private var segWritten: LongArray? = null
+        private var segSize = 0L
+        private var segTotal = 0L
+        private var pendingFlush = 0L
+
         fun fail(cause: Throwable) {
             synchronized(lock) {
                 if (failure == null) failure = IOException("chunk $idx tải lỗi: ${cause.message}", cause)
@@ -84,12 +100,126 @@ class NodeStreamDataSource(
             }
         }
 
+        /** Luồng tuần tự (mã hoá): cộng dồn trực tiếp vào prefix. */
         fun addBytes(count: Int) {
             synchronized(lock) {
                 available += count
                 lock.notifyAll()
             }
         }
+
+        /**
+         * Khởi tạo bảng đoạn + resume: đọc sidecar .prog (đúng từng đoạn, kể cả file sparse);
+         * không có sidecar mà còn .part → legacy tuần tự: coi độ dài file là prefix liên tục.
+         */
+        fun initSegments(
+            segCount: Int,
+            segSize: Long,
+            total: Long,
+        ) {
+            synchronized(lock) {
+                this.segSize = segSize
+                this.segTotal = total
+                val saved = readProgress(segCount, segSize, total)
+                val fresh = saved == null && !partFile.exists()
+                val counts = saved ?: legacyPrefixCounts(segCount, segSize, total)
+                segWritten = counts
+                available = computePrefix(counts)
+                // File mới tinh: ghi sidecar toàn 0 NGAY để nếu app chết giữa chừng, lần sau
+                // resume theo sidecar thay vì nhầm file sparse (.part song song) với prefix
+                // tuần tự — legacy fallback chỉ đúng cho .part từ bản tải tuần tự cũ.
+                if (fresh) writeProgressLocked()
+            }
+        }
+
+        private fun legacyPrefixCounts(
+            segCount: Int,
+            segSize: Long,
+            total: Long,
+        ): LongArray {
+            val len = if (partFile.exists()) partFile.length().coerceIn(0L, total) else 0L
+            return LongArray(segCount) { i ->
+                val segLen = minOf(segSize, total - i * segSize)
+                (len - i * segSize).coerceIn(0L, segLen)
+            }
+        }
+
+        private fun computePrefix(counts: LongArray): Long {
+            var sum = 0L
+            for (i in counts.indices) {
+                val segLen = minOf(segSize, segTotal - i * segSize)
+                if (counts[i] >= segLen) {
+                    sum += segLen
+                } else {
+                    sum += counts[i]
+                    break
+                }
+            }
+            return sum
+        }
+
+        fun segmentWritten(seg: Int): Long = synchronized(lock) { segWritten?.get(seg) ?: 0L }
+
+        fun segmentRemaining(seg: Int): Long =
+            synchronized(lock) {
+                val counts = segWritten ?: return@synchronized 0L
+                minOf(segSize, segTotal - seg * segSize) - counts[seg]
+            }
+
+        /** Đoạn [seg] nhận thêm [count] byte — prefix chỉ dài ra khi các đoạn TRƯỚC đã đủ. */
+        fun addBytes(
+            seg: Int,
+            count: Int,
+        ) {
+            synchronized(lock) {
+                val counts = segWritten ?: return
+                counts[seg] += count
+                available = computePrefix(counts)
+                pendingFlush += count
+                if (pendingFlush >= PROGRESS_FLUSH_BYTES) {
+                    writeProgressLocked()
+                    pendingFlush = 0
+                }
+                lock.notifyAll()
+            }
+        }
+
+        /** Ghi tiến độ đoạn ra sidecar (gọi khi kết thúc/lỗi để resume chính xác). */
+        fun flushProgress() {
+            synchronized(lock) { writeProgressLocked() }
+        }
+
+        private fun writeProgressLocked() {
+            val counts = segWritten ?: return
+            runCatching {
+                progressFile.writeText(
+                    buildString {
+                        append("v1 ").append(counts.size).append(' ').append(segSize).append(' ').append(segTotal)
+                        counts.forEach { append(' ').append(it) }
+                    },
+                )
+            }
+        }
+
+        private fun readProgress(
+            segCount: Int,
+            segSize: Long,
+            total: Long,
+        ): LongArray? =
+            runCatching {
+                if (!progressFile.exists() || !partFile.exists()) return null
+                val tokens = progressFile.readText().trim().split(" ")
+                if (tokens.size != segCount + PROGRESS_HEADER_TOKENS) return null
+                if (tokens[0] != "v1" || tokens[1].toInt() != segCount ||
+                    tokens[2].toLong() != segSize || tokens[3].toLong() != total
+                ) {
+                    return null
+                }
+                LongArray(segCount) { i ->
+                    val segLen = minOf(segSize, total - i * segSize)
+                    tokens[i + PROGRESS_HEADER_TOKENS].toLong().coerceIn(0L, segLen)
+                }
+            }.getOrNull()
 
         fun finishOk() {
             synchronized(lock) {
@@ -236,39 +366,83 @@ class NodeStreamDataSource(
             runBlocking {
                 val fileId = chunk.tgFileId ?: throw IOException("chunk $chunkIdx chưa có fileId")
                 val path = gateway.resolveFilePath(fileId)
-                // Resume: .part còn sót từ lần tải trước → tải tiếp từ byte đã có
-                // (chỉ plaintext; luồng mã hoá Tink bắt buộc đọc lại từ đầu).
-                if (cipher != null) holder.partFile.delete()
-                val resumeFrom =
-                    if (cipher == null && holder.partFile.exists()) {
-                        holder.partFile.length().coerceIn(0L, chunk.plainSizeBytes)
-                    } else {
-                        0L
-                    }
-                if (resumeFrom == chunk.plainSizeBytes) {
-                    holder.available = resumeFrom
+                if (cipher == null) {
+                    downloadSegments(holder, path, chunk.plainSizeBytes)
                 } else {
-                    val append = resumeFrom > 0
-                    java.io.FileOutputStream(holder.partFile, append).use { rawOut ->
+                    // Mã hoá: Tink streaming cần ciphertext TUẦN TỰ → không chia đoạn, không resume
+                    holder.partFile.delete()
+                    holder.progressFile.delete()
+                    java.io.FileOutputStream(holder.partFile, false).use { rawOut ->
                         val sink = CountingOutputStream(rawOut, holder)
-                        if (append) holder.available = resumeFrom
-                        if (cipher == null) {
-                            gateway.download(path, sink, resumeFrom until chunk.plainSizeBytes)
-                            sink.flush()
-                        } else {
-                            downloadEncrypted(path, chunkIdx, sink)
-                        }
+                        downloadEncrypted(path, chunkIdx, sink)
                     }
                 }
             }
             // Dù đang đóng DataSource: vẫn cố rename vào cache nếu đã đủ byte (phục vụ lần mở sau)
             finishChunk(holder)
         } catch (e: Exception) {
-            // Giữ .part để lần thử sau resume qua Range; chỉ fail holder để reader hiện tại thoát
+            // Giữ .part + sidecar để lần thử sau resume đúng từng đoạn; fail holder để reader thoát
+            holder.flushProgress()
             holder.fail(e)
             if (cipher != null) holder.partFile.delete()
             synchronized(partials) { if (partials[chunkIdx] === holder) partials.remove(chunkIdx) }
         }
+    }
+
+    /**
+     * Tải chunk bằng NHIỀU KẾT NỐI SONG SONG: chia thành các đoạn [segmentSizeBytes],
+     * mỗi đoạn một Range request ghi tại offset cố định của .part (file sparse).
+     * Playback chỉ thấy prefix liên tục ([PartialChunk.available]) nên vẫn tuần tự chuẩn.
+     */
+    private suspend fun downloadSegments(
+        holder: PartialChunk,
+        path: String,
+        total: Long,
+    ) {
+        val segSize = segmentSizeBytes
+        val segCount = ((total + segSize - 1) / segSize).toInt().coerceAtLeast(1)
+        holder.initSegments(segCount, segSize, total)
+        if (holder.available == total) return // .part đã đủ từ lần trước — chờ finishChunk rename
+        coroutineScope {
+            (0 until segCount)
+                .filter { holder.segmentRemaining(it) > 0 }
+                .map { seg ->
+                    async(Dispatchers.IO) {
+                        val offset = seg * segSize + holder.segmentWritten(seg)
+                        val segEnd = minOf((seg + 1) * segSize, total)
+                        RandomAccessFile(holder.partFile, "rw").use { raf ->
+                            raf.seek(offset)
+                            gateway.download(path, SegmentOutputStream(raf, holder, seg), offset until segEnd)
+                        }
+                    }
+                }
+                .forEach { it.await() } // một đoạn lỗi → huỷ các đoạn còn lại, ném ra ngoài
+        }
+    }
+
+    /** Sink ghi tại offset cố định của một đoạn (mỗi đoạn một RandomAccessFile riêng). */
+    private inner class SegmentOutputStream(
+        private val raf: RandomAccessFile,
+        private val holder: PartialChunk,
+        private val seg: Int,
+    ) : OutputStream() {
+        override fun write(b: Int) {
+            raf.write(b)
+            holder.addBytes(seg, 1)
+        }
+
+        override fun write(
+            b: ByteArray,
+            off: Int,
+            len: Int,
+        ) {
+            raf.write(b, off, len)
+            holder.addBytes(seg, len)
+        }
+
+        override fun flush() = Unit
+
+        override fun close() = raf.close()
     }
 
     /** Ciphertext → ống → Tink giải mã streaming thẳng xuống sink (plaintext về dần). */
@@ -317,6 +491,7 @@ class NodeStreamDataSource(
         if (holder.available == chunk.plainSizeBytes) {
             val target = chunkFile(chunkIdx)
             if (holder.partFile.renameTo(target)) {
+                holder.progressFile.delete()
                 target.setLastModified(System.currentTimeMillis())
                 evictOldChunks()
             }
@@ -356,7 +531,10 @@ class NodeStreamDataSource(
     private fun evictOldChunks() {
         val files =
             nodeCacheDir.listFiles { f ->
-                f.name.startsWith("chunk_") && f.extension != "tmp" && f.extension != "part"
+                f.name.startsWith("chunk_") &&
+                    f.extension != "tmp" &&
+                    f.extension != "part" &&
+                    f.extension != "prog"
             } ?: return
         if (files.size <= MAX_CACHED_CHUNKS) return
         val activeName = "chunk_$currentChunkIdx"
@@ -441,6 +619,15 @@ class NodeStreamDataSource(
 
         /** Prefetch dây chuyền chỉ lan tối đa 2 chunk phía trước vị trí đang phát. */
         private const val PREFETCH_AHEAD_CHUNKS = 2
+
+        /** Đoạn tải song song 5 MiB — chunk 19 MiB = 4 kết nối đồng thời. */
+        const val SEGMENT_SIZE_BYTES = 5L * 1024 * 1024
+
+        /** Ghi sidecar tiến độ đoạn mỗi ~256 KiB (đủ mịn cho resume, không nóng đĩa). */
+        private const val PROGRESS_FLUSH_BYTES = 256L * 1024
+
+        /** "v1 <segCount> <segSize> <total>" = 4 token đầu sidecar. */
+        private const val PROGRESS_HEADER_TOKENS = 4
         private const val PIPE_BUFFER_BYTES = 512 * 1024
     }
 }

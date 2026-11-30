@@ -36,7 +36,14 @@ object NetworkModule {
             } else {
                 HttpLoggingInterceptor.Level.NONE
             }
+        // Tải chunk song song nhiều đoạn (NodeStreamDataSource): mặc định OkHttp chỉ cho
+        // 5 request/host — nới lên để 4 đoạn/chunk + prefetch chạy đồng thời thật.
+        val dispatcher =
+            okhttp3.Dispatcher().apply {
+                maxRequestsPerHost = 16
+            }
         return OkHttpClient.Builder()
+            .dispatcher(dispatcher)
             .connectTimeout(30, TimeUnit.SECONDS)
             // upload chunk 19 MiB trên mạng chậm + long polling getUpdates(30s) (PLAN M1-1)
             .writeTimeout(300, TimeUnit.SECONDS)

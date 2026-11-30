@@ -18,6 +18,7 @@ import com.tgvault.app.domain.model.NodeType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -150,13 +151,17 @@ class NodeStreamDataSourceTest {
 
     private val sharedCacheDir by lazy { tmp.newFolder("stream-n1") }
 
-    private fun newSource(gateway: TelegramGateway): NodeStreamDataSource =
+    private fun newSource(
+        gateway: TelegramGateway,
+        segmentSize: Long = NodeStreamDataSource.SEGMENT_SIZE_BYTES,
+    ): NodeStreamDataSource =
         NodeStreamDataSource(
             node = node,
             chunks = chunks,
             gateway = gateway,
             nodeCacheDir = sharedDir(),
             prefetchExecutor = Executor { it.run() },
+            segmentSizeBytes = segmentSize,
         )
 
     private fun sharedDir(): java.io.File = sharedCacheDir
@@ -201,6 +206,19 @@ class NodeStreamDataSourceTest {
         ds.open(DataSpec(Uri.parse("tgvault://stream/n1"), 5, androidx.media3.common.C.LENGTH_UNSET.toLong()))
         assertArrayEquals(content.copyOfRange(5, content.size), readAll(ds))
         ds.close()
+    }
+
+    @Test
+    fun `tải song song theo đoạn ghép đúng nội dung gốc`() {
+        // segmentSize 3 byte → chunk 8B = 3 đoạn (3+3+2), chunk 6B = 2 đoạn (3+3):
+        // tổng 3+3+3+2 = 11 lượt Range; nội dung ghép lại phải khớp tuyệt đối.
+        val gateway = FakeGateway()
+        sharedDir().listFiles()?.forEach { it.delete() }
+        val ds = newSource(gateway, segmentSize = 3)
+        ds.open(DataSpec(Uri.parse("tgvault://stream/n1")))
+        assertArrayEquals(content, readAll(ds))
+        ds.close()
+        assertEquals(11, gateway.downloadCalls)
     }
 
     @Test
