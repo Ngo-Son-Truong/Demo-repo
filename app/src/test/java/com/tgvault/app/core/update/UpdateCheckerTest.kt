@@ -99,7 +99,7 @@ class UpdateCheckerTest {
             server.enqueue(
                 MockResponse()
                     .setResponseCode(200)
-                    .setBody(okhttp3.Buffer().write(apkBytes)),
+                    .setBody(okio.Buffer().write(apkBytes)),
             )
             val info =
                 UpdateChecker.UpdateInfo(
