@@ -60,24 +60,36 @@ class UpdateChecker
                     .url(releasesUrl)
                     .header("Accept", "application/vnd.github+json")
                     .build()
-            client.newCall(request).execute().use { resp ->
-                if (!resp.isSuccessful) return null
-                val obj = json.parseToJsonElement(resp.body.string()).jsonObject
-                val tag = obj["tag_name"]?.jsonPrimitive?.content ?: return null
-                val version = tag.removePrefix("v").removePrefix("V")
-                if (!isNewer(version, BuildConfig.VERSION_NAME)) return null
-                val apk =
-                    obj["assets"]
-                        ?.jsonArray
-                        ?.map { it.jsonObject }
-                        ?.firstOrNull {
-                            it["name"]?.jsonPrimitive?.content?.endsWith(".apk") == true
-                        } ?: return null
-                val url = apk["browser_download_url"]?.jsonPrimitive?.content ?: return null
-                val size = apk["size"]?.jsonPrimitive?.longOrNull ?: 0L
-                val changelog =
-                    obj["body"]?.jsonPrimitive?.content?.take(MAX_CHANGELOG_CHARS).orEmpty()
-                return UpdateInfo(version, url, changelog, size)
+            return client.newCall(request).execute().use { resp ->
+                if (resp.isSuccessful) parseRelease(resp.body.string()) else null
+            }
+        }
+
+        private fun parseRelease(body: String): UpdateInfo? {
+            val obj = json.parseToJsonElement(body).jsonObject
+            val version =
+                obj["tag_name"]?.jsonPrimitive?.content
+                    ?.removePrefix("v")
+                    ?.removePrefix("V")
+                    .orEmpty()
+            val apk =
+                obj["assets"]
+                    ?.jsonArray
+                    ?.map { it.jsonObject }
+                    ?.firstOrNull {
+                        it["name"]?.jsonPrimitive?.content?.endsWith(".apk") == true
+                    }
+            val url = apk?.get("browser_download_url")?.jsonPrimitive?.content.orEmpty()
+            val usable = version.isNotEmpty() && url.isNotEmpty() && isNewer(version, BuildConfig.VERSION_NAME)
+            return if (usable) {
+                UpdateInfo(
+                    versionName = version,
+                    apkUrl = url,
+                    changelog = obj["body"]?.jsonPrimitive?.content?.take(MAX_CHANGELOG_CHARS).orEmpty(),
+                    sizeBytes = apk?.get("size")?.jsonPrimitive?.longOrNull ?: 0L,
+                )
+            } else {
+                null
             }
         }
 

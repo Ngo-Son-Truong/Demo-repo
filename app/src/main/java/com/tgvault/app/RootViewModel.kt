@@ -47,9 +47,8 @@ class RootViewModel
         private val _updateInfo = MutableStateFlow<com.tgvault.app.core.update.UpdateChecker.UpdateInfo?>(null)
         val updateInfo: StateFlow<com.tgvault.app.core.update.UpdateChecker.UpdateInfo?> = _updateInfo.asStateFlow()
 
+        // null = không tải; 0..1 = đang tải; file APK sẵn sàng → updateApkReady
         private val _updateProgress = MutableStateFlow<Float?>(null)
-
-        /** null = không tải; 0..1 = đang tải; file APK sẵn sàng → [updateApkReady]. */
         val updateProgress: StateFlow<Float?> = _updateProgress.asStateFlow()
 
         private val _updateApkReady = MutableStateFlow<java.io.File?>(null)
