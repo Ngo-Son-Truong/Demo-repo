@@ -124,6 +124,7 @@ class PlayerViewModel
                         BUFFER_FOR_PLAYBACK_MS,
                         BUFFER_FOR_REBUFFER_MS,
                     )
+                    .setTargetBufferBytes(TARGET_BUFFER_BYTES)
                     .build()
             val exo =
                 ExoPlayer
@@ -177,5 +178,8 @@ class PlayerViewModel
             /** Chỉ cần ~0,7s dữ liệu là bắt đầu phát (mặc định 2,5s). */
             const val BUFFER_FOR_PLAYBACK_MS = 700
             const val BUFFER_FOR_REBUFFER_MS = 1_500
+
+            /** Buffer RAM lớn (32MB) — load task sống lâu, ít chu kỳ đóng/mở DataSource. */
+            const val TARGET_BUFFER_BYTES = 32 * 1024 * 1024
         }
     }

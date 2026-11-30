@@ -222,6 +222,7 @@ class NodeStreamDataSource(
                 val path = gateway.resolveFilePath(fileId)
                 // Resume: .part còn sót từ lần tải trước → tải tiếp từ byte đã có
                 // (chỉ plaintext; luồng mã hoá Tink bắt buộc đọc lại từ đầu).
+                if (cipher != null) holder.partFile.delete()
                 val resumeFrom =
                     if (cipher == null && holder.partFile.exists()) {
                         holder.partFile.length().coerceIn(0L, chunk.plainSizeBytes)
@@ -244,16 +245,13 @@ class NodeStreamDataSource(
                     }
                 }
             }
-            if (opened) {
-                finishChunk(holder)
-            } else {
-                holder.partFile.delete()
-                synchronized(partials) { partials.remove(chunkIdx) }
-            }
+            // Dù đang đóng DataSource: vẫn cố rename vào cache nếu đã đủ byte (phục vụ lần mở sau)
+            finishChunk(holder)
         } catch (e: Exception) {
+            // Giữ .part để lần thử sau resume qua Range; chỉ fail holder để reader hiện tại thoát
             holder.fail(e)
-            holder.partFile.delete()
-            synchronized(partials) { partials.remove(chunkIdx) }
+            if (cipher != null) holder.partFile.delete()
+            synchronized(partials) { if (partials[chunkIdx] === holder) partials.remove(chunkIdx) }
         }
     }
 
@@ -305,16 +303,14 @@ class NodeStreamDataSource(
             if (holder.partFile.renameTo(target)) {
                 target.setLastModified(System.currentTimeMillis())
                 evictOldChunks()
-                holder.finishOk()
-            } else {
-                holder.fail(IOException("chunk $chunkIdx không đổi tên được file cache"))
-                holder.partFile.delete()
             }
+            // renameTo thất bại: giữ .part — lần sau resumeFrom == full → thử rename lại
+            holder.finishOk()
         } else {
+            // Thiếu byte (đứt mạng): giữ .part để resume; fail holder để reader/report lỗi
             holder.fail(IOException("chunk $chunkIdx tải thiếu: ${holder.available}/${chunk.plainSizeBytes}"))
-            holder.partFile.delete()
         }
-        synchronized(partials) { partials.remove(chunkIdx) }
+        synchronized(partials) { if (partials[chunkIdx] === holder) partials.remove(chunkIdx) }
     }
 
     private fun prefetch(nextIdx: Int) {
@@ -381,8 +377,8 @@ class NodeStreamDataSource(
 
     override fun close() {
         opened = false
-        // Ngắt mọi download ngầm ngay — thread cũ không được ghi/rename vào cache sau khi đóng
-        streamExecutor.shutdownNow()
+        // KHÔNG giết download ngầm: để chúng đổ đầy file .part — lần open() sau resume
+        // từ đúng byte đã tải thay vì tải lại từ 0 (đây là nguồn gốc khựng định kỳ).
         synchronized(partials) {
             partials.values.forEach { p -> synchronized(p.lock) { p.lock.notifyAll() } }
         }

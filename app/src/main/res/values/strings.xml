@@ -182,4 +182,7 @@
     <string name="trash_delete_confirm_body">This item and its contents will be permanently removed from Telegram storage.</string>
     <string name="trash_banner">Items in Trash are automatically deleted after 30 days.</string>
     <string name="player_retry">Retry</string>
+    <string name="update_title">New version %1$s available</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
 </resources>

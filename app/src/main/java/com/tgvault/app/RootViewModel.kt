@@ -23,6 +23,8 @@ class RootViewModel
     constructor(
         private val configRepository: ConfigRepository,
         private val indexBackupManager: IndexBackupManager,
+        private val updateChecker: com.tgvault.app.core.update.UpdateChecker,
+        @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     ) : ViewModel() {
         /** null = đang đọc cấu hình (giữ splash). */
         val onboardingDone: StateFlow<Boolean?> =
@@ -40,6 +42,43 @@ class RootViewModel
         private val _cloudNewerRevision = MutableStateFlow<Long?>(null)
         val cloudNewerRevision: StateFlow<Long?> = _cloudNewerRevision.asStateFlow()
 
+        // ---------------- Cập nhật trong app (GitHub Releases) ----------------
+
+        private val _updateInfo = MutableStateFlow<com.tgvault.app.core.update.UpdateChecker.UpdateInfo?>(null)
+        val updateInfo: StateFlow<com.tgvault.app.core.update.UpdateChecker.UpdateInfo?> = _updateInfo.asStateFlow()
+
+        private val _updateProgress = MutableStateFlow<Float?>(null)
+        /** null = không tải; 0..1 = đang tải; file APK sẵn sàng → [updateApkReady]. */
+        val updateProgress: StateFlow<Float?> = _updateProgress.asStateFlow()
+
+        private val _updateApkReady = MutableStateFlow<java.io.File?>(null)
+        val updateApkReady: StateFlow<java.io.File?> = _updateApkReady.asStateFlow()
+
+        fun dismissUpdate() {
+            _updateInfo.value = null
+        }
+
+        fun startUpdate() {
+            val info = _updateInfo.value ?: return
+            if (_updateProgress.value != null) return
+            viewModelScope.launch {
+                _updateProgress.value = 0f
+                val target = java.io.File(context.cacheDir, "updates/tgvault-${info.versionName}.apk")
+                val ok = updateChecker.downloadApk(info, target) { _updateProgress.value = it }
+                _updateProgress.value = null
+                if (ok) {
+                    _updateApkReady.value = target
+                } else {
+                    _updateInfo.value = null
+                }
+            }
+        }
+
+        fun consumeUpdateApk() {
+            _updateApkReady.value = null
+            _updateInfo.value = null
+        }
+
         init {
             viewModelScope.launch {
                 // Chờ onboarding xong + gateway sẵn sàng rồi mới hỏi Telegram
@@ -53,6 +92,12 @@ class RootViewModel
                                 _cloudNewerRevision.value = cloud
                             }
                         }.onFailure { Timber.w(it, "kiểm tra cloud revision thất bại") }
+                        // Cập nhật trong app: kiểm tra GitHub Releases một lần khi mở
+                        val update = updateChecker.check()
+                        if (update != null) {
+                            Timber.i("có bản mới: ${update.versionName}")
+                            _updateInfo.value = update
+                        }
                         return@collect // kiểm tra MỘT lần sau khi sẵn sàng
                     }
                 }

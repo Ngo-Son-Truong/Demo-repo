@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -102,6 +103,7 @@ class MainActivity : FragmentActivity() {
                         TgVaultNavHost()
                         // M8-3 (FR-IDX-4): bản sao lưu cloud mới hơn → hỏi khôi phục
                         CloudNewerDialog(rootViewModel)
+                        UpdateDialog(rootViewModel)
                     }
                 }
             }
@@ -194,6 +196,81 @@ private fun CloudNewerDialog(rootViewModel: RootViewModel) {
         dismissButton = {
             TextButton(onClick = rootViewModel::dismissCloudNewer) {
                 Text(androidx.compose.ui.res.stringResource(R.string.conflict_keep_local))
+            }
+        },
+    )
+}
+
+/** Cập nhật trong app: dialog bản mới → tải APK (progress) → mở trình cài đặt hệ thống. */
+@androidx.compose.runtime.Composable
+private fun UpdateDialog(rootViewModel: RootViewModel) {
+    val info by rootViewModel.updateInfo.collectAsStateWithLifecycle()
+    val progress by rootViewModel.updateProgress.collectAsStateWithLifecycle()
+    val apkReady by rootViewModel.updateApkReady.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    // APK tải xong → mở trình cài đặt (hệ thống hỏi quyền "cài từ nguồn này" lần đầu)
+    LaunchedEffect(apkReady) {
+        val apk = apkReady ?: return@LaunchedEffect
+        val uri =
+            androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apk,
+            )
+        val intent =
+            android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK,
+                )
+            }
+        runCatching { context.startActivity(intent) }
+        rootViewModel.consumeUpdateApk()
+    }
+
+    val update = info ?: return
+    AlertDialog(
+        onDismissRequest = rootViewModel::dismissUpdate,
+        title = {
+            Text(androidx.compose.ui.res.stringResource(R.string.update_title, update.versionName))
+        },
+        text = {
+            Column {
+                if (progress != null) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { (progress ?: 0f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(com.tgvault.app.core.designsystem.Spacing.x2))
+                    Text(
+                        "${((progress ?: 0f) * 100).toInt()}%",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else if (update.changelog.isNotBlank()) {
+                    Text(
+                        update.changelog,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 8,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = rootViewModel::startUpdate,
+                enabled = progress == null,
+            ) {
+                Text(androidx.compose.ui.res.stringResource(R.string.update_now))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = rootViewModel::dismissUpdate,
+                enabled = progress == null,
+            ) {
+                Text(androidx.compose.ui.res.stringResource(R.string.update_later))
             }
         },
     )
