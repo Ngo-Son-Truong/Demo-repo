@@ -258,7 +258,12 @@ class NodeStreamDataSourceTest {
         ds.open(DataSpec(Uri.parse("tgvault://stream/n1")))
         readAll(ds)
         ds.close()
-        val cached = dir.listFiles { f -> f.name.startsWith("chunk_") }!!.toList()
+        // Chỉ đếm chunk HOÀN CHỈNH — .part/.prog của chunk cuối có thể chưa kịp
+        // rename/dọn tại thời điểm đọc xong (race vô hại với luồng tải ngầm).
+        val cached =
+            dir.listFiles { f ->
+                f.name.startsWith("chunk_") && f.extension != "part" && f.extension != "prog"
+            }!!.toList()
         assertTrue(cached.size <= NodeStreamDataSource.MAX_CACHED_CHUNKS)
     }
 }
