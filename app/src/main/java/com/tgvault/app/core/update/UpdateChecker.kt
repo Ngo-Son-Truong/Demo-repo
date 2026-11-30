@@ -85,8 +85,9 @@ class UpdateChecker
                     .header("Accept", "application/vnd.github+json")
                     .build()
             return client.newCall(request).execute().use { resp ->
-                val body = if (resp.isSuccessful) resp.body?.string() else null
-                if (body != null) parseRelease(body) else null
+                if (!resp.isSuccessful) throw java.io.IOException("releases API HTTP ${resp.code}")
+                val body = resp.body?.string() ?: throw java.io.IOException("releases API body rỗng")
+                parseRelease(body)
             }
         }
 

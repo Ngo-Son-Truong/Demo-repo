@@ -200,7 +200,14 @@ class NodeStreamDataSource(
             } else {
                 ensureStreaming(chunkIdx).partFile
             }
-        currentReader = RandomAccessFile(file, "r")
+        currentReader =
+            try {
+                RandomAccessFile(file, "r")
+            } catch (e: java.io.FileNotFoundException) {
+                // Race: .part vừa rename thành cache hoàn chỉnh giữa lúc check và mở file
+                // (prefetch dây chuyền làm rename xảy ra sớm hơn) → mở lại bản final.
+                RandomAccessFile(chunkFile(chunkIdx), "r")
+            }
         currentChunkIdx = chunkIdx
         return currentReader!!
     }
