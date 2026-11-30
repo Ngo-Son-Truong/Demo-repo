@@ -21,9 +21,27 @@ android {
         applicationId = "com.tgvault.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI release job khắc version theo tag (v0.1.<run>) — app nhận diện "đã là bản
+        // mới nhất" sau khi cập nhật, không bị hỏi lại. Local giữ mặc định 0.1.0.
+        versionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 1
+        versionName = providers.gradleProperty("appVersionName").getOrElse("0.1.0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        debug {
+            // Keystore CỐ ĐỊNH commit kèm repo (DEMO): mọi build local + CI ký cùng một
+            // khoá → APK từ GitHub Release cài ĐÈ qua in-app update không lỗi
+            // "package conflicts". KHÔNG áp dụng cho app phát hành thật (khoá lộ =
+            // ai cũng ký được app giả mạo); SPEC §14 chỉ cấm commit khoá THẬT.
+            val demoKeystore = rootProject.file("keystore/tgvault-debug.p12")
+            if (demoKeystore.exists()) {
+                storeFile = demoKeystore
+                storePassword = "android"
+                keyAlias = "tgvault"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {

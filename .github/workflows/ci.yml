@@ -152,7 +152,7 @@ jobs:
           gh release edit ci-debug --notes-file /tmp/diag.txt \
             || echo "::warning:: edit release notes lỗi — không chặn job"
 
-      # Tóm tắt vào PR nếu có PR đang mở cho branch này
+      # Tóm tắt vào PR nếu có PR đang mở cho branch này (đánh dấu để neo thay thế)
       - name: Tóm tắt CI vào PR
         if: always()
         env:
@@ -201,3 +201,42 @@ jobs:
           } > /tmp/ci-diag-comment.md
           [ -n "$PR_NUMBER" ] && [ "$PR_NUMBER" != "null" ] && \
             gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file /tmp/ci-diag-comment.md || true
+
+  # ---------------------------------------------------------------------------
+  # TỰ ĐỘNG ĐĂNG BẢN CẬP NHẬT sau mỗi push xanh: build APK (ký keystore demo cố
+  # định trong repo, version = 0.1.<run_number>) → GitHub Release v0.1.<run> kèm
+  # asset .apk. App kiểm tra /releases/latest (UpdateChecker) → hiện dialog
+  # cập nhật trong app. KHÔNG phải prerelease — endpoint /latest bỏ qua prerelease.
+  # ---------------------------------------------------------------------------
+  release:
+    needs: verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK bản phát hành (version theo run number)
+        run: |
+          VERSION="0.1.${{ github.run_number }}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          ./gradlew --stacktrace assembleDebug \
+            -PappVersionName="$VERSION" \
+            -PappVersionCode="${{ github.run_number }}"
+
+      - name: Đăng GitHub Release kèm APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK="tgvault-${VERSION}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          gh release create "v${VERSION}" \
+            --title "TgVault v${VERSION}" \
+            --notes "Build tự động từ commit ${{ github.sha }}. Mở app → Cài đặt → Kiểm tra cập nhật (hoặc chờ dialog tự hiện khi mở app)." \
+            "$APK"
