@@ -210,11 +210,9 @@ class NodeStreamDataSource(
                 if (!progressFile.exists() || !partFile.exists()) return null
                 val tokens = progressFile.readText().trim().split(" ")
                 if (tokens.size != segCount + PROGRESS_HEADER_TOKENS) return null
-                if (tokens[0] != "v1" || tokens[1].toInt() != segCount ||
-                    tokens[2].toLong() != segSize || tokens[3].toLong() != total
-                ) {
-                    return null
-                }
+                val headerOk = tokens[0] == "v1" && tokens[1].toInt() == segCount
+                val layoutOk = tokens[2].toLong() == segSize && tokens[3].toLong() == total
+                if (!headerOk || !layoutOk) return null
                 LongArray(segCount) { i ->
                     val segLen = minOf(segSize, total - i * segSize)
                     tokens[i + PROGRESS_HEADER_TOKENS].toLong().coerceIn(0L, segLen)
@@ -404,9 +402,10 @@ class NodeStreamDataSource(
         holder.initSegments(segCount, segSize, total)
         if (holder.available == total) return // .part đã đủ từ lần trước — chờ finishChunk rename
         coroutineScope {
-            (0 until segCount)
-                .filter { holder.segmentRemaining(it) > 0 }
-                .map { seg ->
+            val jobs = mutableListOf<kotlinx.coroutines.Deferred<Unit>>()
+            for (seg in 0 until segCount) {
+                if (holder.segmentRemaining(seg) <= 0) continue
+                jobs +=
                     async(Dispatchers.IO) {
                         val offset = seg * segSize + holder.segmentWritten(seg)
                         val segEnd = minOf((seg + 1) * segSize, total)
@@ -415,8 +414,8 @@ class NodeStreamDataSource(
                             gateway.download(path, SegmentOutputStream(raf, holder, seg), offset until segEnd)
                         }
                     }
-                }
-                .forEach { it.await() } // một đoạn lỗi → huỷ các đoạn còn lại, ném ra ngoài
+            }
+            jobs.forEach { it.await() } // một đoạn lỗi → huỷ các đoạn còn lại, ném ra ngoài
         }
     }
 
