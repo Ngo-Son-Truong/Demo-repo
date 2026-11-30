@@ -104,7 +104,7 @@ class UpdateChecker
                 runCatching {
                     client.newCall(Request.Builder().url(info.apkUrl).build()).execute().use { resp ->
                         if (!resp.isSuccessful) return@runCatching false
-                        val body = resp.body
+                        val body = resp.body ?: return@runCatching false
                         target.parentFile?.mkdirs()
                         body.byteStream().use { input ->
                             target.outputStream().use { out ->
