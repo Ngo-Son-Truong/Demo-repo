@@ -5,9 +5,9 @@ import android.util.Log
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import com.tgvault.app.core.common.TokenRedactor
 import com.tgvault.app.core.thumb.NodeThumbnailFetcher
 import com.tgvault.app.core.thumb.ThumbnailCache
-import com.tgvault.app.core.common.TokenRedactor
 import com.tgvault.app.data.remote.ConnectionManager
 import com.tgvault.app.data.transfer.TransferNotifier
 import com.tgvault.app.data.transfer.TransferScheduler
