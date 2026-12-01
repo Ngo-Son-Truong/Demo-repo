@@ -286,8 +286,15 @@ class NodeStreamDataSource(
         val chunkLen = chunks[chunkIdx].plainSizeBytes
 
         // Chờ tới khi có ít nhất 1 byte mới tại vị trí cần đọc (read-through)
-        val avail = waitForBytes(chunkIdx, within + 1)
-        val reader = readerFor(chunkIdx)
+        var avail = waitForBytes(chunkIdx, within + 1)
+        var reader = openReader(chunkIdx)
+        if (reader == null) {
+            // Chunk hoàn chỉnh vừa bị evict đúng lúc mở (cache quá nhỏ) → tải lại rồi đọc .part
+            synchronized(partials) { partials.remove(chunkIdx) }
+            avail = waitForBytes(chunkIdx, within + 1)
+            reader = openReader(chunkIdx)
+                ?: throw java.io.FileNotFoundException("chunk $chunkIdx bị evict liên tục")
+        }
         reader.seek(within)
 
         val want = minOf(readLength.toLong(), chunkLen - within, avail - within, bytesRemaining).toInt()
@@ -334,9 +341,10 @@ class NodeStreamDataSource(
     }
 
     @Synchronized
-    private fun readerFor(chunkIdx: Int): RandomAccessFile {
-        if (currentChunkIdx == chunkIdx && currentReader != null) return currentReader!!
+    private fun openReader(chunkIdx: Int): RandomAccessFile? {
+        if (currentChunkIdx == chunkIdx && currentReader != null) return currentReader
         currentReader?.close()
+        if (chunkIdx > currentChunkIdx) evictOldChunks() // dọn chunk đã qua khi tiến tới
         val file =
             if (isComplete(chunkIdx)) {
                 chunkFile(chunkIdx).also { it.setLastModified(System.currentTimeMillis()) }
@@ -349,10 +357,16 @@ class NodeStreamDataSource(
             } catch (e: java.io.FileNotFoundException) {
                 // Race: .part vừa rename thành cache hoàn chỉnh giữa lúc check và mở file
                 // (prefetch dây chuyền làm rename xảy ra sớm hơn) → mở lại bản final.
-                RandomAccessFile(chunkFile(chunkIdx), "r")
+                try {
+                    RandomAccessFile(chunkFile(chunkIdx), "r")
+                } catch (e2: java.io.FileNotFoundException) {
+                    // Chunk hoàn chỉnh cũng vừa bị evict → báo null để readInternal tải lại
+                    currentChunkIdx = -1
+                    return null
+                }
             }
         currentChunkIdx = chunkIdx
-        return currentReader!!
+        return currentReader
     }
 
     /** Bắt đầu (hoặc lấy) tiến trình tải chunk — trả ngay, download chạy trên streamExecutor. */
@@ -544,8 +558,8 @@ class NodeStreamDataSource(
 
     /**
      * LRU theo TỔNG DUNG LƯỢNG: giữ trọn video trong cache, chỉ khi vượt [maxCacheBytes]
-     * mới xoá chunk cũ nhất (bỏ qua chunk đang đọc). Giới hạn theo SỐ chunk như trước
-     * sẽ xoá mất chunk đã tải trong chuỗi tải-trọn-file rồi phải tải lại — lặp vô hạn.
+     * mới xoá chunk cũ nhất. KHI ĐANG PHÁT (currentChunkIdx >= 0) chỉ xoá chunk PHÍA SAU
+     * vị trí đọc — xoá chunk sắp tới sẽ làm reader crash / tải lại tốn băng thông.
      */
     @Synchronized
     private fun evictOldChunks() {
@@ -558,9 +572,12 @@ class NodeStreamDataSource(
             } ?: return
         var total = files.sumOf { it.length() }
         if (total <= maxCacheBytes) return
-        val activeName = "chunk_$currentChunkIdx"
+        val activeIdx = currentChunkIdx
         files.sortedBy { it.lastModified() }
-            .filter { it.name != activeName }
+            .filter { f ->
+                val idx = f.name.removePrefix("chunk_").toIntOrNull() ?: return@filter false
+                activeIdx < 0 || idx < activeIdx
+            }
             .forEach { f ->
                 if (total > maxCacheBytes) {
                     total -= f.length()
