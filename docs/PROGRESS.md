@@ -41,3 +41,29 @@
 - Phiên bản thư viện ghim theo ma trận Kotlin 2.2.21 (DECISIONS); cân nhắc nâng sau khi build xanh.
 - Room dùng `WITH RECURSIVE` trong vài truy vấn (cây thư mục) — nếu query verifier kêu, chuyển `@RawQuery`.
 - Câu hỏi mở SPEC §18 còn: (2) phát hành Play hay APK cá nhân, (3) Local Bot API server, (4) nhiều drive.
+
+## M10 — Hoàn thiện và phát hành (2026-11-29)
+
+- **M10-1 Animation**: rà soát toàn app — NavHost đã qua MotionSpecs; sửa OnboardingScreen
+  (chuyển bước + chỉ báo "nhịp thở") đi qua MotionSpecs/currentMotionConfig, reduce-motion →
+  tĩnh. Đo jank (Macrobenchmark/FrameTimingMetric) không chạy được trong CI (không có
+  emulator) → đưa vào bước kiểm thủ công trong docs/RELEASE_CHECKLIST.md.
+- **M10-2 A11y**: thêm contentDescription cho mọi IconButton chỉ-có-icon (quay lại, tìm kiếm,
+  xoá tìm kiếm, sắp xếp, menu mục ở Files/Player/Preview). Progress bar dùng LinearProgressIndicator
+  M3 (tự có progressSemantics → TalkBack đọc %). Vùng chạm: IconButton/ListItem mặc định ≥ 48 dp.
+- **M10-3 i18n**: kiểm đủ 178/178 khoá en/vi (script so khoá); formatBytes theo Locale mặc định
+  (vi: 1,5 MB) + FileUtilsTest; ngày/giờ đã qua DateFormat locale-aware; không có chuỗi đếm →
+  không cần plurals.
+- **M10-4 Hiệu năng**: LeakCanary (debugImplementation); resourceConfigurations chỉ giữ en+vi;
+  release job CI chuyển assembleRelease (R8 + shrinkResources). Profile tệp lớn: kiểm thủ công
+  theo checklist.
+- **M10-5 Bảo mật**: audit xong, bảng kết quả ở docs/RELEASE_CHECKLIST.md §3 (log che token,
+  allowBackup=false, cleartext=false, quyền tối thiểu, không analytics).
+- **M10-6**: icon chính thức (đám mây-két, gradient #2AABEE→#1D87C4, adaptive bg/fg/monochrome +
+  legacy + round; nguồn assets-src/), splash dùng icon tròn; Cài đặt → Giới thiệu & giấy phép
+  (phiên bản, rủi ro SPEC §5, dialog giấy phép OSS, link mã nguồn).
+- **M10-7**: signingConfig release đọc -PreleaseStoreFile/... (fallback khoá demo); CI giải mã
+  keystore từ secrets RELEASE_KEYSTORE_*; docs/RELEASE_CHECKLIST.md (tạo khoá, set secrets,
+  hệ quả đổi khoá, checklist promote).
+- **M10-8**: README viết lại 2 phần người dùng (cài đặt, tạo bot/channel, MTProto, mã hoá,
+  kênh cập nhật, FAQ) và nhà phát triển (build, kiến trúc, test live, CI/CD).

@@ -203,10 +203,10 @@ jobs:
             gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file /tmp/ci-diag-comment.md || true
 
   # ---------------------------------------------------------------------------
-  # TỰ ĐỘNG ĐĂNG BẢN CẬP NHẬT sau mỗi push xanh: build APK (ký keystore demo cố
-  # định trong repo, version = 0.1.<run_number>) → GitHub Release v0.1.<run> kèm
-  # asset .apk. App kiểm tra /releases/latest (UpdateChecker) → hiện dialog
-  # cập nhật trong app. KHÔNG phải prerelease — endpoint /latest bỏ qua prerelease.
+  # TỰ ĐỘNG ĐĂNG BẢN CẬP NHẬT sau mỗi push xanh: build APK RELEASE (R8, version
+  # = 0.1.<run_number>, ký khoá thật từ Secrets hoặc khoá demo nếu chưa cấu
+  # hình) → GitHub Release v0.1.<run> dạng PRE-RELEASE (= kênh Beta trong app).
+  # Kênh Chính thức đọc /releases/latest → chỉ thấy bản đã promote thủ công.
   # ---------------------------------------------------------------------------
   release:
     needs: verify
@@ -222,25 +222,58 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build APK bản phát hành (version theo run number)
+      # M10-7: khoá ký THẬT đọc từ GitHub Secrets (chủ dự án tự tạo — xem
+      # docs/RELEASE_CHECKLIST.md). Chưa cấu hình → fallback khoá debug demo
+      # (fork/CI vẫn chạy, release notes ghi rõ "demo key").
+      - name: Giải mã keystore phát hành từ Secrets (nếu đã cấu hình)
+        id: keystore
+        env:
+          KS_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/tgvault-release.p12"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK bản phát hành (release + R8, version theo run number)
+        env:
+          KS_AVAILABLE: ${{ steps.keystore.outputs.available }}
+          KS_PW: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KS_KEY_PW: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           VERSION="0.1.${{ github.run_number }}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          ./gradlew --stacktrace assembleDebug \
-            -PappVersionName="$VERSION" \
-            -PappVersionCode="${{ github.run_number }}"
+          if [ "$KS_AVAILABLE" = "true" ]; then
+            echo "SIGNING_NOTE=Khoá phát hành thật (secrets)." >> "$GITHUB_ENV"
+            ./gradlew --stacktrace assembleRelease \
+              -PappVersionName="$VERSION" \
+              -PappVersionCode="${{ github.run_number }}" \
+              -PreleaseStoreFile="$RUNNER_TEMP/tgvault-release.p12" \
+              -PreleaseStorePassword="$KS_PW" \
+              -PreleaseKeyAlias="$KS_ALIAS" \
+              -PreleaseKeyPassword="$KS_KEY_PW"
+          else
+            echo "::warning::Chưa có secrets ký thật — ký bằng khoá DEMO (docs/RELEASE_CHECKLIST.md)"
+            echo "SIGNING_NOTE=⚠️ Khoá DEBUG DEMO — chưa cấu hình secrets ký (docs/RELEASE_CHECKLIST.md)." >> "$GITHUB_ENV"
+            ./gradlew --stacktrace assembleRelease \
+              -PappVersionName="$VERSION" \
+              -PappVersionCode="${{ github.run_number }}"
+          fi
 
       - name: Đăng GitHub Release kèm APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           APK="tgvault-${VERSION}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
           # Mọi bản CI đều là PRE-RELEASE = kênh BETA trong app. Sau khi test ổn,
           # promote thủ công: gh release edit v<ver> --prerelease=false --latest
           # (hoặc tick lại trên GitHub UI) → app kênh Chính thức mới thấy.
           gh release create "v${VERSION}" \
             --prerelease \
             --title "TgVault v${VERSION} (beta)" \
-            --notes "Bản BETA tự động từ commit ${{ github.sha }}. App ở kênh Beta sẽ thấy ngay (Cài đặt → Cập nhật → Beta). Test ổn → promote: gh release edit v${VERSION} --prerelease=false --latest để kênh Chính thức nhận." \
+            --notes "Bản BETA tự động từ commit ${{ github.sha }} (release + R8). Ký: ${SIGNING_NOTE}. App ở kênh Beta sẽ thấy ngay (Cài đặt → Cập nhật → Beta). Test ổn → promote: gh release edit v${VERSION} --prerelease=false --latest để kênh Chính thức nhận." \
             "$APK"

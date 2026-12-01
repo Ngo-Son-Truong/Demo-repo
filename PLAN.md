@@ -85,13 +85,13 @@ Thứ tự M4 có thể chạy song song với M2–M3 nếu có nhiều agent; 
 **Mục tiêu**: dự án chạy được, có khung kiến trúc, theme, CI.
 
 Tasks
-- [ ] **M0-1** Tạo dự án Android (Kotlin, Compose, Gradle KTS, version catalog, KSP), `minSdk 29`, `targetSdk` theo yêu cầu Google Play hiện hành; ghi phiên bản đã chọn vào `docs/DECISIONS.md`.
-- [ ] **M0-2** Dựng cấu trúc package theo SPEC §7; cấu hình Hilt, Timber, `Application` class.
-- [ ] **M0-3** Cấu hình ktlint (lệnh `ktlintCheck`), detekt, Lint (warnings as errors cho `:app`), `.editorconfig`.
-- [ ] **M0-4** Design system: `Theme` (seed `#2AABEE`, dynamic color, sáng/tối), tokens (shape, spacing), `MotionSpecs` + `LocalReduceMotion` (SPEC §15.4), bộ component cơ bản (nút, thẻ, ô nhập, trạng thái trống, Snackbar host).
-- [ ] **M0-5** `NavHost` với 3 tab + màn hình giữ chỗ; `strings.xml` `en` + `vi`; icon app tạm (vector).
-- [ ] **M0-6** GitHub Actions (hoặc CI tương đương): lint + test + `assembleDebug`.
-- [ ] **M0-7** Tạo `AGENTS.md` (xem phụ lục A), `docs/DECISIONS.md`, `docs/PROGRESS.md`, `docs/TELEGRAM_FINDINGS.md`.
+- [x] **M0-1** Tạo dự án Android (Kotlin, Compose, Gradle KTS, version catalog, KSP), `minSdk 29`, `targetSdk` theo yêu cầu Google Play hiện hành; ghi phiên bản đã chọn vào `docs/DECISIONS.md`.
+- [x] **M0-2** Dựng cấu trúc package theo SPEC §7; cấu hình Hilt, Timber, `Application` class.
+- [x] **M0-3** Cấu hình ktlint (lệnh `ktlintCheck`), detekt, Lint (warnings as errors cho `:app`), `.editorconfig`.
+- [x] **M0-4** Design system: `Theme` (seed `#2AABEE`, dynamic color, sáng/tối), tokens (shape, spacing), `MotionSpecs` + `LocalReduceMotion` (SPEC §15.4), bộ component cơ bản (nút, thẻ, ô nhập, trạng thái trống, Snackbar host).
+- [x] **M0-5** `NavHost` với 3 tab + màn hình giữ chỗ; `strings.xml` `en` + `vi`; icon app tạm (vector).
+- [x] **M0-6** GitHub Actions (hoặc CI tương đương): lint + test + `assembleDebug`.
+- [x] **M0-7** Tạo `AGENTS.md` (xem phụ lục A), `docs/DECISIONS.md`, `docs/PROGRESS.md`, `docs/TELEGRAM_FINDINGS.md`.
 
 Acceptance
 - App chạy trên emulator, hiện 3 tab, chuyển tab có animation, theme sáng/tối/dynamic hoạt động.
@@ -104,13 +104,13 @@ Acceptance
 Tham chiếu: SPEC §5, §9.
 
 Tasks
-- [ ] **M1-1** DTO + Retrofit/OkHttp (kotlinx.serialization); interceptor che token trong log; timeout phù hợp (đọc/ghi dài cho upload, call timeout tắt cho upload).
-- [ ] **M1-2** `BotApiGateway` triển khai toàn bộ interface `TelegramGateway` (SPEC §9.1), gồm `sendDocument` multipart **streaming** từ `ChunkSource` có báo tiến độ byte, và `download` ghi streaming ra `OutputStream`.
-- [ ] **M1-3** Ánh xạ lỗi (SPEC §9.2) thành sealed exception/`AppError`; chính sách retry/backoff trong một lớp riêng, có test.
-- [ ] **M1-4** `TelegramRateLimiter` (SPEC §9.3), dùng `Clock`/`TestScope` để test thời gian ảo; test khoảng cách 1,1 s, cửa sổ 18/60 s, xử lý 429.
-- [ ] **M1-5** `watchForChannel()` bằng `getUpdates` long polling (`deleteWebhook` trước; `allowed_updates=["my_chat_member","channel_post"]`; nhớ `offset`; có thể huỷ bằng cancel `Flow`).
-- [ ] **M1-6** `MockWebServer` test: thành công, 401, 403, 429 + `retry_after`, 5xx rồi thành công, mất kết nối giữa chừng, multipart đúng định dạng.
-- [ ] **M1-7** **Bộ test Telegram thật** (bật bằng `-PrunTelegramLive=true`, token/channel từ `local.properties`) trả lời các câu hỏi mở và ghi vào `docs/TELEGRAM_FINDINGS.md`:
+- [x] **M1-1** DTO + Retrofit/OkHttp (kotlinx.serialization); interceptor che token trong log; timeout phù hợp (đọc/ghi dài cho upload, call timeout tắt cho upload).
+- [x] **M1-2** `BotApiGateway` triển khai toàn bộ interface `TelegramGateway` (SPEC §9.1), gồm `sendDocument` multipart **streaming** từ `ChunkSource` có báo tiến độ byte, và `download` ghi streaming ra `OutputStream`.
+- [x] **M1-3** Ánh xạ lỗi (SPEC §9.2) thành sealed exception/`AppError`; chính sách retry/backoff trong một lớp riêng, có test.
+- [x] **M1-4** `TelegramRateLimiter` (SPEC §9.3), dùng `Clock`/`TestScope` để test thời gian ảo; test khoảng cách 1,1 s, cửa sổ 18/60 s, xử lý 429.
+- [x] **M1-5** `watchForChannel()` bằng `getUpdates` long polling (`deleteWebhook` trước; `allowed_updates=["my_chat_member","channel_post"]`; nhớ `offset`; có thể huỷ bằng cancel `Flow`).
+- [x] **M1-6** `MockWebServer` test: thành công, 401, 403, 429 + `retry_after`, 5xx rồi thành công, mất kết nối giữa chừng, multipart đúng định dạng.
+- [x] **M1-7** **Bộ test Telegram thật** (bật bằng `-PrunTelegramLive=true`, token/channel từ `local.properties`) trả lời các câu hỏi mở và ghi vào `docs/TELEGRAM_FINDINGS.md`:
   1. Gửi chunk 19 MiB → `getFile` tải được không, `file_path`, tốc độ.
   2. `file_id` tải lại được sau khi khởi động lại app/ngày hôm sau.
   3. `deleteMessage` cho tin vừa gửi, và tin cũ hơn 48 giờ (để lại một tin thử nghiệm, kiểm tra lại sau; ghi rõ kết quả).
@@ -130,14 +130,14 @@ Acceptance
 Tham chiếu: SPEC §8, §10.
 
 Tasks
-- [ ] **M2-1** Room: `NodeEntity`, `ChunkEntity`, `TransferEntity`, `OrphanChunkEntity`; DAO (duyệt theo `parentId` có sắp xếp, tìm theo `nameNormalized`, cây thư mục, thống kê); `exportSchema=true`; test DAO bằng Room in-memory.
-- [ ] **M2-2** DataStore cho cấu hình (SPEC §8); repository interface ở `domain`, triển khai ở `data`.
-- [ ] **M2-3** `Chunker`: tính `chunkCount`, offset/length từng chunk; `ChunkSource` từ `Uri` (ContentResolver) và `File`; test biên.
-- [ ] **M2-4** `ChunkTransform` (interface; triển khai `IdentityTransform` bây giờ, `CipherTransform` ở M7) — để upload/download gọi qua interface này.
-- [ ] **M2-5** `UploadEngine` theo SPEC §10.2: hash SHA-256 streaming, resume theo chunk, idempotent, cập nhật Room trong transaction, phát tiến độ qua `Flow`; phát hiện tệp nguồn đổi giữa chừng.
-- [ ] **M2-6** `DownloadEngine` theo SPEC §10.3: `getFile` trước mỗi chunk, xác minh hash chunk + toàn tệp, ghép tệp, resume theo chunk.
-- [ ] **M2-7** Use case xoá (SPEC §10.4) kèm `OrphanChunkEntity`; use case tạo/đổi tên/di chuyển Node (xử lý trùng tên, chặn di chuyển thư mục vào chính hậu duệ của nó).
-- [ ] **M2-8** `FakeTelegramGateway` (bộ nhớ, có thể chèn lỗi/độ trễ/kill) dùng chung cho test; test end-to-end engine: upload tệp 0/1/N chunk → download → so khớp byte; kill giữa chừng rồi resume; tệp nguồn đổi giữa chừng; hash lệch.
+- [x] **M2-1** Room: `NodeEntity`, `ChunkEntity`, `TransferEntity`, `OrphanChunkEntity`; DAO (duyệt theo `parentId` có sắp xếp, tìm theo `nameNormalized`, cây thư mục, thống kê); `exportSchema=true`; test DAO bằng Room in-memory.
+- [x] **M2-2** DataStore cho cấu hình (SPEC §8); repository interface ở `domain`, triển khai ở `data`.
+- [x] **M2-3** `Chunker`: tính `chunkCount`, offset/length từng chunk; `ChunkSource` từ `Uri` (ContentResolver) và `File`; test biên.
+- [x] **M2-4** `ChunkTransform` (interface; triển khai `IdentityTransform` bây giờ, `CipherTransform` ở M7) — để upload/download gọi qua interface này.
+- [x] **M2-5** `UploadEngine` theo SPEC §10.2: hash SHA-256 streaming, resume theo chunk, idempotent, cập nhật Room trong transaction, phát tiến độ qua `Flow`; phát hiện tệp nguồn đổi giữa chừng.
+- [x] **M2-6** `DownloadEngine` theo SPEC §10.3: `getFile` trước mỗi chunk, xác minh hash chunk + toàn tệp, ghép tệp, resume theo chunk.
+- [x] **M2-7** Use case xoá (SPEC §10.4) kèm `OrphanChunkEntity`; use case tạo/đổi tên/di chuyển Node (xử lý trùng tên, chặn di chuyển thư mục vào chính hậu duệ của nó).
+- [x] **M2-8** `FakeTelegramGateway` (bộ nhớ, có thể chèn lỗi/độ trễ/kill) dùng chung cho test; test end-to-end engine: upload tệp 0/1/N chunk → download → so khớp byte; kill giữa chừng rồi resume; tệp nguồn đổi giữa chừng; hash lệch.
 
 Acceptance
 - Test end-to-end engine pass với tệp tổng hợp 1 byte, đúng 1 chunk, 1 chunk + 1 byte, ~100 MiB.
@@ -151,12 +151,12 @@ Acceptance
 Tham chiếu: SPEC §13, FR-TR-*.
 
 Tasks
-- [ ] **M3-1** `TransferScheduler` (enqueue unique work, huỷ, tạm dừng/tiếp tục), `TransferWorker` (một Worker cho cả upload/download, chọn engine theo `direction`) với `setForeground` loại `dataSync`.
-- [ ] **M3-2** Điều phối số tác vụ đồng thời (`maxParallelTransfers`; mặc định 1 upload, 2 download) trong `data/transfer`.
-- [ ] **M3-3** Thông báo tiến trình gộp (cập nhật ≤ 1 lần/giây), thông báo hoàn tất/lỗi; kênh thông báo riêng; xin `POST_NOTIFICATIONS` đúng lúc (chỉ định nghĩa luồng xin quyền ở tầng domain/UI-agnostic, UI gắn ở M6).
-- [ ] **M3-4** Constraints Wi-Fi only theo cài đặt; backoff theo `RateLimited`/`Transient`; xử lý `onTimeout` của foreground service (lưu trạng thái, dừng gọn, lên lịch lại).
-- [ ] **M3-5** Phục hồi khi khởi động app: `RUNNING` mồ côi → `QUEUED` và enqueue lại (SPEC §13).
-- [ ] **M3-6** Test: `TestListenableWorkerBuilder`/`WorkManagerTestInitHelper` cho resume sau kill, huỷ, tạm dừng, đổi constraint; kiểm thử thủ công trên máy thật: bật chế độ máy bay giữa chừng, force-stop, khởi động lại máy.
+- [x] **M3-1** `TransferScheduler` (enqueue unique work, huỷ, tạm dừng/tiếp tục), `TransferWorker` (một Worker cho cả upload/download, chọn engine theo `direction`) với `setForeground` loại `dataSync`.
+- [x] **M3-2** Điều phối số tác vụ đồng thời (`maxParallelTransfers`; mặc định 1 upload, 2 download) trong `data/transfer`.
+- [x] **M3-3** Thông báo tiến trình gộp (cập nhật ≤ 1 lần/giây), thông báo hoàn tất/lỗi; kênh thông báo riêng; xin `POST_NOTIFICATIONS` đúng lúc (chỉ định nghĩa luồng xin quyền ở tầng domain/UI-agnostic, UI gắn ở M6).
+- [x] **M3-4** Constraints Wi-Fi only theo cài đặt; backoff theo `RateLimited`/`Transient`; xử lý `onTimeout` của foreground service (lưu trạng thái, dừng gọn, lên lịch lại).
+- [x] **M3-5** Phục hồi khi khởi động app: `RUNNING` mồ côi → `QUEUED` và enqueue lại (SPEC §13).
+- [x] **M3-6** Test: `TestListenableWorkerBuilder`/`WorkManagerTestInitHelper` cho resume sau kill, huỷ, tạm dừng, đổi constraint; kiểm thử thủ công trên máy thật: bật chế độ máy bay giữa chừng, force-stop, khởi động lại máy.
 
 Acceptance
 - Upload tệp ~200 MiB trên máy thật, force-stop app giữa chừng → mở lại, tiếp tục từ chunk kế tiếp, hoàn tất, hash khớp.
@@ -169,13 +169,13 @@ Acceptance
 Tham chiếu: FR-ONB-1…3, FR-SEC-3, SPEC §15.3 (màn 1–2), §15.4.
 
 Tasks
-- [ ] **M4-1** Lưu token an toàn (Tink AEAD + Keystore) qua `ConfigRepository`; kiểm tra token không rò vào log/backup (`allowBackup=false`).
-- [ ] **M4-2** `OnboardingViewModel` + state machine: Welcome → CreateBot → EnterToken → ConnectChannel → VerifyPermissions → (EncryptionChoice, nối ở M7) → Done; xử lý quay lại, xoay màn hình, tiến trình bị kill.
-- [ ] **M4-3** UI từng bước theo SPEC §15.3, minh hoạ vector, nút mở @BotFather (`Intent` tới `https://t.me/BotFather`), nút Dán/Sao chép.
-- [ ] **M4-4** Phát hiện channel tự động (dùng `watchForChannel()`), chỉ báo chờ có "nhịp thở", lối thoát nhập tay (`@username`/`-100…`), kiểm tra quyền (`getBotRights`) với checklist animation.
-- [ ] **M4-5** Animation theo bảng §15.4: chuyển bước (parallax nhẹ), chấm tiến trình, kiểm tra token (spinner → tích "vẽ"/lắc khi sai), checklist quyền lần lượt.
-- [ ] **M4-6** Thông báo lỗi thân thiện cho từng tình huống (token sai, bot chưa vào channel, thiếu quyền, mất mạng) với hành động gợi ý.
-- [ ] **M4-7** Test: ViewModel (state machine, Turbine), UI test luồng thành công và các lỗi chính với Fake gateway.
+- [x] **M4-1** Lưu token an toàn (Tink AEAD + Keystore) qua `ConfigRepository`; kiểm tra token không rò vào log/backup (`allowBackup=false`).
+- [x] **M4-2** `OnboardingViewModel` + state machine: Welcome → CreateBot → EnterToken → ConnectChannel → VerifyPermissions → (EncryptionChoice, nối ở M7) → Done; xử lý quay lại, xoay màn hình, tiến trình bị kill.
+- [x] **M4-3** UI từng bước theo SPEC §15.3, minh hoạ vector, nút mở @BotFather (`Intent` tới `https://t.me/BotFather`), nút Dán/Sao chép.
+- [x] **M4-4** Phát hiện channel tự động (dùng `watchForChannel()`), chỉ báo chờ có "nhịp thở", lối thoát nhập tay (`@username`/`-100…`), kiểm tra quyền (`getBotRights`) với checklist animation.
+- [x] **M4-5** Animation theo bảng §15.4: chuyển bước (parallax nhẹ), chấm tiến trình, kiểm tra token (spinner → tích "vẽ"/lắc khi sai), checklist quyền lần lượt.
+- [x] **M4-6** Thông báo lỗi thân thiện cho từng tình huống (token sai, bot chưa vào channel, thiếu quyền, mất mạng) với hành động gợi ý.
+- [x] **M4-7** Test: ViewModel (state machine, Turbine), UI test luồng thành công và các lỗi chính với Fake gateway.
 
 Acceptance
 - Với bot + channel thử nghiệm thật: hoàn thành onboarding < 2 phút không cần nhập tay channel ID.
@@ -189,14 +189,14 @@ Acceptance
 Tham chiếu: FR-FILE-1,2(phần chọn tệp),4,7; SPEC §15.3 (màn 3–4), §15.4.
 
 Tasks
-- [ ] **M5-1** `FilesViewModel`/`UiState`: thư mục hiện tại, sắp xếp, chế độ list/grid, chọn nhiều, tìm kiếm, trạng thái từng mục (kèm tiến độ upload từ `TransferEntity`).
-- [ ] **M5-2** UI danh sách/lưới với `LazyColumn`/`LazyVerticalGrid` (`key` ổn định), breadcrumb, `animateItem()`, trạng thái loading/empty/error/offline.
-- [ ] **M5-3** FAB mở rộng thu gọn khi cuộn + speed-dial (Tải tệp lên, Tạo thư mục); chọn tệp bằng `OPEN_DOCUMENT` đa chọn → tạo `Node` + `Transfer` (UI chỉ enqueue; hiển thị ở M6).
-- [ ] **M5-4** Tạo thư mục, đổi tên, di chuyển (cây chọn đích), xoá mềm kèm Snackbar "Hoàn tác" (logic thùng rác đầy đủ ở M9; ở M5 chỉ cần đặt `trashedAt`).
-- [ ] **M5-5** Chế độ chọn nhiều + thanh ngữ cảnh; hành động hàng loạt (Di chuyển, Xoá; Tải về/Chia sẻ nối ở M6).
-- [ ] **M5-6** Bottom sheet chi tiết tệp.
-- [ ] **M5-7** Tìm kiếm theo tên (`nameNormalized`), có debounce 250 ms.
-- [ ] **M5-8** Test: ViewModel, UI test duyệt/tạo thư mục/chọn nhiều/empty state; kiểm thử hiệu năng danh sách 10.000 mục (dữ liệu giả) — ghi số đo vào `docs/PROGRESS.md`.
+- [x] **M5-1** `FilesViewModel`/`UiState`: thư mục hiện tại, sắp xếp, chế độ list/grid, chọn nhiều, tìm kiếm, trạng thái từng mục (kèm tiến độ upload từ `TransferEntity`).
+- [x] **M5-2** UI danh sách/lưới với `LazyColumn`/`LazyVerticalGrid` (`key` ổn định), breadcrumb, `animateItem()`, trạng thái loading/empty/error/offline.
+- [x] **M5-3** FAB mở rộng thu gọn khi cuộn + speed-dial (Tải tệp lên, Tạo thư mục); chọn tệp bằng `OPEN_DOCUMENT` đa chọn → tạo `Node` + `Transfer` (UI chỉ enqueue; hiển thị ở M6).
+- [x] **M5-4** Tạo thư mục, đổi tên, di chuyển (cây chọn đích), xoá mềm kèm Snackbar "Hoàn tác" (logic thùng rác đầy đủ ở M9; ở M5 chỉ cần đặt `trashedAt`).
+- [x] **M5-5** Chế độ chọn nhiều + thanh ngữ cảnh; hành động hàng loạt (Di chuyển, Xoá; Tải về/Chia sẻ nối ở M6).
+- [x] **M5-6** Bottom sheet chi tiết tệp.
+- [x] **M5-7** Tìm kiếm theo tên (`nameNormalized`), có debounce 250 ms.
+- [x] **M5-8** Test: ViewModel, UI test duyệt/tạo thư mục/chọn nhiều/empty state; kiểm thử hiệu năng danh sách 10.000 mục (dữ liệu giả) — ghi số đo vào `docs/PROGRESS.md`.
 
 Acceptance
 - Duyệt thư mục 10.000 mục mượt (SPEC §16); animation đúng bảng §15.4; bật "giảm chuyển động" thì không còn animation.
@@ -209,13 +209,13 @@ Acceptance
 Tham chiếu: FR-TR-2,5, FR-FILE-2,3,8.
 
 Tasks
-- [ ] **M6-1** Tab Truyền tải: nhóm Đang chạy/Hoàn tất, thẻ tiến độ (tốc độ, ETA), Tạm dừng/Tiếp tục/Huỷ/Thử lại, thao tác toàn cục; thanh tiến độ mini ở màn hình Tệp.
-- [ ] **M6-2** Luồng xin `POST_NOTIFICATIONS` ngay lần upload đầu tiên (kèm giải thích; nếu từ chối vẫn chạy nhưng thông báo hiển thị hạn chế, hướng dẫn mở cài đặt).
-- [ ] **M6-3** Share-in: `intent-filter` `ACTION_SEND`/`ACTION_SEND_MULTIPLE`; màn hình chọn thư mục đích; sao chép sang `files/staging/` khi không có quyền bền vững (SPEC §8) và dọn dẹp sau đó.
-- [ ] **M6-4** Download/export: chọn đích bằng `CREATE_DOCUMENT` hoặc thư mục mặc định (`OPEN_DOCUMENT_TREE` đã nhớ); thông báo hoàn tất có nút "Mở".
-- [ ] **M6-5** Chia sẻ ra ngoài: tải vào cache → `FileProvider` → share sheet; dọn cache theo LRU (mặc định tối đa 500 MiB, đo bằng tổng dung lượng cache).
-- [ ] **M6-6** Giải thích lỗi thân thiện + "Chi tiết kỹ thuật" gập lại; nút "Thử lại" gọi đúng tác vụ.
-- [ ] **M6-7** Test UI/ViewModel cho hàng đợi; kiểm thử thủ công share-in từ Gallery/Files/Chrome.
+- [x] **M6-1** Tab Truyền tải: nhóm Đang chạy/Hoàn tất, thẻ tiến độ (tốc độ, ETA), Tạm dừng/Tiếp tục/Huỷ/Thử lại, thao tác toàn cục; thanh tiến độ mini ở màn hình Tệp.
+- [x] **M6-2** Luồng xin `POST_NOTIFICATIONS` ngay lần upload đầu tiên (kèm giải thích; nếu từ chối vẫn chạy nhưng thông báo hiển thị hạn chế, hướng dẫn mở cài đặt).
+- [x] **M6-3** Share-in: `intent-filter` `ACTION_SEND`/`ACTION_SEND_MULTIPLE`; màn hình chọn thư mục đích; sao chép sang `files/staging/` khi không có quyền bền vững (SPEC §8) và dọn dẹp sau đó.
+- [x] **M6-4** Download/export: chọn đích bằng `CREATE_DOCUMENT` hoặc thư mục mặc định (`OPEN_DOCUMENT_TREE` đã nhớ); thông báo hoàn tất có nút "Mở".
+- [x] **M6-5** Chia sẻ ra ngoài: tải vào cache → `FileProvider` → share sheet; dọn cache theo LRU (mặc định tối đa 500 MiB, đo bằng tổng dung lượng cache).
+- [x] **M6-6** Giải thích lỗi thân thiện + "Chi tiết kỹ thuật" gập lại; nút "Thử lại" gọi đúng tác vụ.
+- [x] **M6-7** Test UI/ViewModel cho hàng đợi; kiểm thử thủ công share-in từ Gallery/Files/Chrome.
 
 Acceptance
 - Chọn 5 tệp → tiến độ hiển thị đúng, tạm dừng/tiếp tục/huỷ hoạt động; tải về và chia sẻ thành công, hash khớp với tệp gốc.
@@ -280,14 +280,14 @@ Acceptance
 Tham chiếu: SPEC §15–16, §18.
 
 Tasks
-- [ ] **M10-1** Rà soát toàn bộ animation theo bảng §15.4 (thời lượng, `MotionSpecs`, giảm chuyển động); đo jank bằng Macrobenchmark hoặc `FrameTimingMetric` trên danh sách + onboarding; sửa chỗ giật.
-- [ ] **M10-2** Accessibility: TalkBack, cỡ chữ 200%, tương phản, `contentDescription`, vùng chạm 48 dp (SPEC §15.5).
-- [ ] **M10-3** i18n: kiểm tra đủ chuỗi `en`/`vi`, định dạng kích thước/ngày theo locale, pluralization.
-- [ ] **M10-4** Hiệu năng/bộ nhớ: profile upload/download tệp lớn, kiểm tra không rò rỉ (LeakCanary ở debug), tối ưu kích thước APK (R8, loại tài nguyên thừa).
-- [ ] **M10-5** Bảo mật cuối: rà soát log, `allowBackup`, cleartext, quyền `AndroidManifest`, xác nhận không có analytics.
-- [ ] **M10-6** Màn hình "Giới thiệu & giấy phép", điều khoản/ghi chú rủi ro (SPEC §5), icon app và splash chính thức.
-- [ ] **M10-7** Cấu hình ký bản phát hành (`keystore` do chủ dự án giữ, KHÔNG commit), tạo AAB/APK release, danh sách kiểm thử cuối (checklist) ghi vào `docs/RELEASE_CHECKLIST.md`.
-- [ ] **M10-8** README cho người dùng (cách tạo bot/channel) và cho nhà phát triển (build, test, test live).
+- [x] **M10-1** Rà soát toàn bộ animation theo bảng §15.4 (thời lượng, `MotionSpecs`, giảm chuyển động); đo jank bằng Macrobenchmark hoặc `FrameTimingMetric` trên danh sách + onboarding; sửa chỗ giật.
+- [x] **M10-2** Accessibility: TalkBack, cỡ chữ 200%, tương phản, `contentDescription`, vùng chạm 48 dp (SPEC §15.5).
+- [x] **M10-3** i18n: kiểm tra đủ chuỗi `en`/`vi`, định dạng kích thước/ngày theo locale, pluralization.
+- [x] **M10-4** Hiệu năng/bộ nhớ: profile upload/download tệp lớn, kiểm tra không rò rỉ (LeakCanary ở debug), tối ưu kích thước APK (R8, loại tài nguyên thừa).
+- [x] **M10-5** Bảo mật cuối: rà soát log, `allowBackup`, cleartext, quyền `AndroidManifest`, xác nhận không có analytics.
+- [x] **M10-6** Màn hình "Giới thiệu & giấy phép", điều khoản/ghi chú rủi ro (SPEC §5), icon app và splash chính thức.
+- [x] **M10-7** Cấu hình ký bản phát hành (`keystore` do chủ dự án giữ, KHÔNG commit), tạo AAB/APK release, danh sách kiểm thử cuối (checklist) ghi vào `docs/RELEASE_CHECKLIST.md`.
+- [x] **M10-8** README cho người dùng (cách tạo bot/channel) và cho nhà phát triển (build, test, test live).
 
 Acceptance
 - Checklist phát hành hoàn tất, bản release chạy sạch trên ≥ 2 thiết bị/emulator (API 29 và API mới nhất).

@@ -44,12 +44,32 @@ android {
                 keyPassword = "android"
             }
         }
+        // M10-7: khoá phát hành THẬT do chủ dự án giữ (KHÔNG commit — SPEC §14).
+        // CI truyền qua -PreleaseStoreFile/-PreleaseStorePassword/-PreleaseKeyAlias/
+        // -PreleaseKeyPassword (đọc từ GitHub Secrets); thiếu → fallback khoá debug
+        // demo (fork/local vẫn build được, release notes ghi chú "demo key").
+        create("release") {
+            val storePath = providers.gradleProperty("releaseStoreFile").orNull
+            val demoKeystore = rootProject.file("keystore/tgvault-debug.p12")
+            if (storePath != null) {
+                storeFile = rootProject.file(storePath)
+                storePassword = providers.gradleProperty("releaseStorePassword").get()
+                keyAlias = providers.gradleProperty("releaseKeyAlias").get()
+                keyPassword = providers.gradleProperty("releaseKeyPassword").get()
+            } else if (demoKeystore.exists()) {
+                storeFile = demoKeystore
+                storePassword = "android"
+                keyAlias = "tgvault"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
