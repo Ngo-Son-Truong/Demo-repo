@@ -62,12 +62,12 @@ private class FakeConfigRepository : ConfigRepository {
 
     override suspend fun setOnboardingDone(value: Boolean) {}
 
-        override suspend fun setTdlibCredentials(
-            apiId: Int?,
-            apiHash: String?,
-        ) = Unit
+    override suspend fun setTdlibCredentials(
+        apiId: Int?,
+        apiHash: String?,
+    ) = Unit
 
-        override suspend fun setTdlibEnabled(value: Boolean) = Unit
+    override suspend fun setTdlibEnabled(value: Boolean) = Unit
 }
 
 @RunWith(RobolectricTestRunner::class)
