@@ -57,7 +57,7 @@ fun EmptyState(
                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
-        Spacer(modifier = Modifier.height(Spacing.x5))
+        Spacer(modifier = Modifier.height(Spacing.x6))
         Text(text = title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         if (message != null) {
             Spacer(modifier = Modifier.height(Spacing.x2))
