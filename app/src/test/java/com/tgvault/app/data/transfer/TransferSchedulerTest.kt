@@ -222,5 +222,12 @@ class TransferSchedulerTest {
         override suspend fun setDownloadTreeUri(value: String?) {}
 
         override suspend fun setOnboardingDone(value: Boolean) {}
+
+        override suspend fun setTdlibCredentials(
+            apiId: Int?,
+            apiHash: String?,
+        ) = Unit
+
+        override suspend fun setTdlibEnabled(value: Boolean) = Unit
     }
 }
