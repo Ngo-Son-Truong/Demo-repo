@@ -197,4 +197,8 @@
     <string name="set_tdlib_enable">Save &amp; enable</string>
     <string name="set_tdlib_disable">Disable</string>
     <string name="set_tdlib_on">Enabled — videos stream via MTProto</string>
+    <string name="set_update_channel">Update channel</string>
+    <string name="set_channel_stable">Stable</string>
+    <string name="set_channel_beta">Beta</string>
+    <string name="set_channel_beta_note">Beta gets every new build right after each CI run — may be less stable. Switching back to Stable takes effect once a newer stable release exists (Android cannot install older versions over newer ones).</string>
 </resources>

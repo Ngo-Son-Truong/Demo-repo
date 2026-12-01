@@ -236,7 +236,11 @@ jobs:
         run: |
           APK="tgvault-${VERSION}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          # Mọi bản CI đều là PRE-RELEASE = kênh BETA trong app. Sau khi test ổn,
+          # promote thủ công: gh release edit v<ver> --prerelease=false --latest
+          # (hoặc tick lại trên GitHub UI) → app kênh Chính thức mới thấy.
           gh release create "v${VERSION}" \
-            --title "TgVault v${VERSION}" \
-            --notes "Build tự động từ commit ${{ github.sha }}. Mở app → Cài đặt → Kiểm tra cập nhật (hoặc chờ dialog tự hiện khi mở app)." \
+            --prerelease \
+            --title "TgVault v${VERSION} (beta)" \
+            --notes "Bản BETA tự động từ commit ${{ github.sha }}. App ở kênh Beta sẽ thấy ngay (Cài đặt → Cập nhật → Beta). Test ổn → promote: gh release edit v${VERSION} --prerelease=false --latest để kênh Chính thức nhận." \
             "$APK"

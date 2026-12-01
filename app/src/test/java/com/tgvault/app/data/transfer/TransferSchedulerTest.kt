@@ -229,5 +229,7 @@ class TransferSchedulerTest {
         ) = Unit
 
         override suspend fun setTdlibEnabled(value: Boolean) = Unit
+
+        override suspend fun setUpdateBetaChannel(value: Boolean) = Unit
     }
 }

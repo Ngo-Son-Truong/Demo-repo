@@ -58,6 +58,11 @@ class SettingsViewModel
             }
         }
 
+        /** Đổi kênh cập nhật (beta/chính thức). */
+        fun setUpdateBetaChannel(value: Boolean) {
+            viewModelScope.launch { configRepository.setUpdateBetaChannel(value) }
+        }
+
         /** Lưu api_id/api_hash MTProto + bật/tắt; phiên TDLib tạo lại ở lần phát sau. */
         fun saveTdlibSettings(
             apiIdText: String,

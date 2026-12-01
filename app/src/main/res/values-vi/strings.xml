@@ -197,4 +197,8 @@
     <string name="set_tdlib_enable">Lưu &amp; bật</string>
     <string name="set_tdlib_disable">Tắt</string>
     <string name="set_tdlib_on">Đang bật — video phát qua MTProto</string>
+    <string name="set_update_channel">Kênh cập nhật</string>
+    <string name="set_channel_stable">Chính thức</string>
+    <string name="set_channel_beta">Beta</string>
+    <string name="set_channel_beta_note">Beta nhận bản mới ngay sau mỗi lần CI build — có thể kém ổn định. Chuyển về Chính thức có hiệu lực khi có bản chính thức mới hơn bản hiện tại (Android không cho cài lùi phiên bản).</string>
 </resources>

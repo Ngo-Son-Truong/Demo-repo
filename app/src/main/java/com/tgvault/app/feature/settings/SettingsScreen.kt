@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -88,7 +89,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(Spacing.x4))
         HorizontalDivider()
         Spacer(Modifier.height(Spacing.x4))
-        UpdateSection(rootViewModel)
+        UpdateSection(rootViewModel, viewModel, config)
     }
 }
 
@@ -159,9 +160,14 @@ private fun TdlibSection(
 // ---------------- Cập nhật trong app (kiểm tra thủ công) ----------------
 
 @Composable
-private fun UpdateSection(rootViewModel: RootViewModel) {
+private fun UpdateSection(
+    rootViewModel: RootViewModel,
+    viewModel: SettingsViewModel,
+    config: DriveConfig?,
+) {
     val checking by rootViewModel.checkingUpdate.collectAsStateWithLifecycle()
     val result by rootViewModel.updateCheckResult.collectAsStateWithLifecycle()
+    val betaChannel = config?.updateBetaChannel == true
 
     // Kết quả kiểm tra thủ công tự ẩn sau vài giây
     LaunchedEffect(result) {
@@ -183,6 +189,37 @@ private fun UpdateSection(rootViewModel: RootViewModel) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(Spacing.x2))
+
+    // Kênh cập nhật: chính thức / beta — đổi kênh xong kiểm tra ngay theo kênh đó
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FilterChip(
+            selected = !betaChannel,
+            onClick = {
+                viewModel.setUpdateBetaChannel(false)
+                rootViewModel.checkForUpdate(manual = true, betaChannel = false)
+            },
+            label = { Text(stringResource(R.string.set_channel_stable)) },
+        )
+        Spacer(Modifier.width(Spacing.x2))
+        FilterChip(
+            selected = betaChannel,
+            onClick = {
+                viewModel.setUpdateBetaChannel(true)
+                rootViewModel.checkForUpdate(manual = true, betaChannel = true)
+            },
+            label = { Text(stringResource(R.string.set_channel_beta)) },
+        )
+    }
+    if (betaChannel) {
+        Spacer(Modifier.height(Spacing.x2))
+        Text(
+            stringResource(R.string.set_channel_beta_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    Spacer(Modifier.height(Spacing.x2))
+
     Row(verticalAlignment = Alignment.CenterVertically) {
         TgSecondaryButton(
             onClick = { rootViewModel.checkForUpdate(manual = true) },

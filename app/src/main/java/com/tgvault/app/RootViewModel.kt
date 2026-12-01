@@ -72,11 +72,21 @@ class RootViewModel
          * Kiểm tra cập nhật. manual=true (nút trong Cài đặt): không có bản mới cũng báo
          * kết quả để người dùng biết; có bản mới → [updateInfo] → dialog hiện (MainActivity).
          */
-        fun checkForUpdate(manual: Boolean = false) {
+        fun checkForUpdate(
+            manual: Boolean = false,
+            betaChannel: Boolean? = null,
+        ) {
             if (_checkingUpdate.value) return
             viewModelScope.launch {
                 _checkingUpdate.value = true
-                when (val r = updateChecker.checkDetailed()) {
+                val beta = betaChannel ?: configRepository.current().updateBetaChannel
+                val channel =
+                    if (beta) {
+                        com.tgvault.app.core.update.UpdateChecker.Channel.BETA
+                    } else {
+                        com.tgvault.app.core.update.UpdateChecker.Channel.STABLE
+                    }
+                when (val r = updateChecker.checkDetailed(channel)) {
                     is com.tgvault.app.core.update.UpdateChecker.CheckResult.Update -> {
                         Timber.i("có bản mới: %s", r.info.versionName)
                         _updateInfo.value = r.info

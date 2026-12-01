@@ -34,9 +34,13 @@ class UpdateChecker
                 .readTimeout(60, TimeUnit.SECONDS)
                 .build()
 
-        /** Test override (MockWebServer) — production dùng [DEFAULT_RELEASES_URL]. */
+        /** Kênh cập nhật: STABLE = release chính thức (/latest, bỏ qua pre-release);
+         * BETA = release mới nhất kể cả pre-release (mỗi CI push ra một bản). */
+        enum class Channel { STABLE, BETA }
+
+        /** Test override (MockWebServer) — production dùng [DEFAULT_RELEASES_BASE_URL]. */
         @Volatile
-        internal var releasesUrl: String = DEFAULT_RELEASES_URL
+        internal var releasesBaseUrl: String = DEFAULT_RELEASES_BASE_URL
 
         data class UpdateInfo(
             val versionName: String,
@@ -60,12 +64,12 @@ class UpdateChecker
         }
 
         /** null = không có bản mới / lỗi mạng / không có asset APK. Không bao giờ ném. */
-        suspend fun check(): UpdateInfo? = (checkDetailed() as? CheckResult.Update)?.info
+        suspend fun check(): UpdateInfo? = (checkDetailed(Channel.STABLE) as? CheckResult.Update)?.info
 
-        /** Như [check] nhưng trả đủ 3 trạng thái. Không bao giờ ném. */
-        suspend fun checkDetailed(): CheckResult =
+        /** Như [check] nhưng trả đủ 3 trạng thái + chọn kênh. Không bao giờ ném. */
+        suspend fun checkDetailed(channel: Channel = Channel.STABLE): CheckResult =
             withContext(Dispatchers.IO) {
-                runCatching { fetchLatest() }
+                runCatching { fetchLatest(channel) }
                     .fold(
                         onSuccess = { info ->
                             if (info != null) CheckResult.Update(info) else CheckResult.UpToDate
@@ -77,22 +81,41 @@ class UpdateChecker
                     )
             }
 
-        private fun fetchLatest(): UpdateInfo? {
+        private fun fetchLatest(channel: Channel): UpdateInfo? {
+            val url =
+                when (channel) {
+                    Channel.STABLE -> "$releasesBaseUrl/releases/latest"
+                    Channel.BETA -> "$releasesBaseUrl/releases?per_page=$BETA_LIST_LIMIT"
+                }
             val request =
                 Request
                     .Builder()
-                    .url(releasesUrl)
+                    .url(url)
                     .header("Accept", "application/vnd.github+json")
                     .build()
             return client.newCall(request).execute().use { resp ->
                 if (!resp.isSuccessful) throw java.io.IOException("releases API HTTP ${resp.code}")
                 val body = resp.body?.string() ?: throw java.io.IOException("releases API body rỗng")
-                parseRelease(body)
+                when (channel) {
+                    Channel.STABLE -> parseRelease(body)
+                    Channel.BETA -> parseReleaseList(body)
+                }
             }
         }
 
-        private fun parseRelease(body: String): UpdateInfo? {
-            val obj = json.parseToJsonElement(body).jsonObject
+        /** Beta: danh sách release (mới nhất xếp trước) — lấy cái đầu tiên dùng được
+         *  (có asset .apk + version mới hơn); bỏ qua release không có APK như ci-debug. */
+        private fun parseReleaseList(body: String): UpdateInfo? {
+            val arr = json.parseToJsonElement(body).jsonArray
+            for (el in arr) {
+                parseReleaseObj(el.jsonObject)?.let { return it }
+            }
+            return null
+        }
+
+        private fun parseRelease(body: String): UpdateInfo? = parseReleaseObj(json.parseToJsonElement(body).jsonObject)
+
+        private fun parseReleaseObj(obj: kotlinx.serialization.json.JsonObject): UpdateInfo? {
             val version =
                 obj["tag_name"]?.jsonPrimitive?.content
                     ?.removePrefix("v")
@@ -156,8 +179,11 @@ class UpdateChecker
             }
 
         companion object {
-            const val DEFAULT_RELEASES_URL =
-                "https://api.github.com/repos/Ngo-Son-Truong/Demo-repo/releases/latest"
+            const val DEFAULT_RELEASES_BASE_URL =
+                "https://api.github.com/repos/Ngo-Son-Truong/Demo-repo"
+
+            /** Beta nhìn 10 release gần nhất để bỏ qua các release không có APK. */
+            private const val BETA_LIST_LIMIT = 10
             private const val MAX_CHANGELOG_CHARS = 1500
             private const val DOWNLOAD_BUFFER = 64 * 1024
 

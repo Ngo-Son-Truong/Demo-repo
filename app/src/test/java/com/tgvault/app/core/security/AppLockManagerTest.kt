@@ -155,5 +155,6 @@ class AppLockManagerTest {
         tdlibApiId = null,
         tdlibApiHash = null,
         tdlibEnabled = false,
+        updateBetaChannel = false,
     )
 }

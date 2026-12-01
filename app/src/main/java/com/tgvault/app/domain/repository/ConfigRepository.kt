@@ -54,4 +54,7 @@ interface ConfigRepository {
     )
 
     suspend fun setTdlibEnabled(value: Boolean)
+
+    /** Kênh cập nhật: true = beta (pre-release mới nhất), false = chính thức. */
+    suspend fun setUpdateBetaChannel(value: Boolean)
 }

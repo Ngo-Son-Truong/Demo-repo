@@ -159,6 +159,7 @@ class IndexBackupManagerTest {
             tdlibApiId = null,
             tdlibApiHash = null,
             tdlibEnabled = false,
+            updateBetaChannel = false,
         )
 
     private val configRepository: ConfigRepository =

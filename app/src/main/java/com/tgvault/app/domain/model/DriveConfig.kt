@@ -23,6 +23,9 @@ data class DriveConfig(
     val tdlibApiId: Int?,
     val tdlibApiHash: String?,
     val tdlibEnabled: Boolean,
+
+    /** true = nhận bản BETA (pre-release, mới nhất sau mỗi CI build); false = chính thức. */
+    val updateBetaChannel: Boolean,
 ) {
     companion object {
         val DEFAULT =
@@ -46,6 +49,7 @@ data class DriveConfig(
                 tdlibApiId = null,
                 tdlibApiHash = null,
                 tdlibEnabled = false,
+                updateBetaChannel = false,
             )
     }
 }

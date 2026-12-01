@@ -29,7 +29,7 @@ class UpdateCheckerTest {
         server = MockWebServer()
         server.start()
         checker = UpdateChecker(json)
-        checker.releasesUrl = server.url("/releases/latest").toString()
+        checker.releasesBaseUrl = server.url("").toString().removeSuffix("/")
     }
 
     @After
@@ -113,6 +113,65 @@ class UpdateCheckerTest {
             val r = checker.checkDetailed()
             assertTrue(r is UpdateChecker.CheckResult.Update)
             assertEquals("99.0.0", (r as UpdateChecker.CheckResult.Update).info.versionName)
+        }
+
+    @Test
+    fun `kênh beta lấy pre-release mới nhất có APK, bỏ qua release không có apk`() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(
+                        """
+                        [
+                          {"tag_name": "ci-debug", "prerelease": true, "assets": []},
+                          {
+                            "tag_name": "v99.0.0",
+                            "prerelease": true,
+                            "body": "bản beta mới",
+                            "assets": [
+                              {"name": "app.apk", "size": 42,
+                               "browser_download_url": "https://example.com/beta.apk"}
+                            ]
+                          },
+                          {
+                            "tag_name": "v98.0.0",
+                            "prerelease": false,
+                            "assets": [
+                              {"name": "app.apk", "size": 42,
+                               "browser_download_url": "https://example.com/stable.apk"}
+                            ]
+                          }
+                        ]
+                        """.trimIndent(),
+                    ),
+            )
+
+            val r = checker.checkDetailed(UpdateChecker.Channel.BETA)
+
+            assertTrue(r is UpdateChecker.CheckResult.Update)
+            val info = (r as UpdateChecker.CheckResult.Update).info
+            assertEquals("99.0.0", info.versionName)
+            assertEquals("https://example.com/beta.apk", info.apkUrl)
+        }
+
+    @Test
+    fun `kênh beta khi không có bản nào mới hơn trả UpToDate`() =
+        runTest {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(
+                        """
+                        [
+                          {"tag_name": "v0.0.1", "prerelease": true, "assets": [
+                            {"name": "app.apk", "size": 42,
+                             "browser_download_url": "https://example.com/old.apk"}]}
+                        ]
+                        """.trimIndent(),
+                    ),
+            )
+            assertEquals(UpdateChecker.CheckResult.UpToDate, checker.checkDetailed(UpdateChecker.Channel.BETA))
         }
 
     @Test

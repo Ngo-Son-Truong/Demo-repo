@@ -50,6 +50,7 @@ class ConfigRepositoryImpl
             val TDLIB_API_ID = intPreferencesKey("tdlibApiId")
             val TDLIB_API_HASH = stringPreferencesKey("tdlibApiHash")
             val TDLIB_ENABLED = booleanPreferencesKey("tdlibEnabled")
+            val UPDATE_BETA_CHANNEL = booleanPreferencesKey("updateBetaChannel")
         }
 
         override val config: Flow<DriveConfig> =
@@ -167,6 +168,10 @@ class ConfigRepositoryImpl
             context.configDataStore.edit { it[Keys.TDLIB_ENABLED] = value }
         }
 
+        override suspend fun setUpdateBetaChannel(value: Boolean) {
+            context.configDataStore.edit { it[Keys.UPDATE_BETA_CHANNEL] = value }
+        }
+
         private suspend fun ensureDeviceId() {
             val prefs = context.configDataStore.data.first()
             if (prefs[Keys.DEVICE_ID].isNullOrBlank()) {
@@ -198,6 +203,7 @@ class ConfigRepositoryImpl
                 tdlibApiId = this[Keys.TDLIB_API_ID],
                 tdlibApiHash = this[Keys.TDLIB_API_HASH],
                 tdlibEnabled = this[Keys.TDLIB_ENABLED] ?: false,
+                updateBetaChannel = this[Keys.UPDATE_BETA_CHANNEL] ?: false,
             )
 
         private companion object {
