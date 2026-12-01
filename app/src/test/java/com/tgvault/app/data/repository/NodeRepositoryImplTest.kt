@@ -69,7 +69,7 @@ private class FakeConfigRepository : ConfigRepository {
 
     override suspend fun setTdlibEnabled(value: Boolean) = Unit
 
-        override suspend fun setUpdateBetaChannel(value: Boolean) = Unit
+    override suspend fun setUpdateBetaChannel(value: Boolean) = Unit
 }
 
 @RunWith(RobolectricTestRunner::class)

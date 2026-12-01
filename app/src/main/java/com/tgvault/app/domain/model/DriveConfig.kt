@@ -23,7 +23,6 @@ data class DriveConfig(
     val tdlibApiId: Int?,
     val tdlibApiHash: String?,
     val tdlibEnabled: Boolean,
-
     /** true = nhận bản BETA (pre-release, mới nhất sau mỗi CI build); false = chính thức. */
     val updateBetaChannel: Boolean,
 ) {
