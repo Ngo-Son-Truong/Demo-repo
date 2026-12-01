@@ -191,6 +191,12 @@ private fun UpdateSection(
     Spacer(Modifier.height(Spacing.x2))
 
     // Kênh cập nhật: chính thức / beta — đổi kênh xong kiểm tra ngay theo kênh đó
+    Text(
+        stringResource(R.string.set_update_channel),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(Spacing.x2))
     Row(verticalAlignment = Alignment.CenterVertically) {
         FilterChip(
             selected = !betaChannel,
