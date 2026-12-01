@@ -9,9 +9,9 @@ import com.tgvault.app.core.tdlib.TdFileClient
 import com.tgvault.app.core.tdlib.TdFileState
 import com.tgvault.app.domain.model.Chunk
 import com.tgvault.app.domain.model.Node
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.flow.collect
 import timber.log.Timber
 import java.io.IOException
 import java.io.RandomAccessFile
