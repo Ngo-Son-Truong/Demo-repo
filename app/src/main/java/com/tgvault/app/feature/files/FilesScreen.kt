@@ -59,11 +59,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -91,9 +91,9 @@ import com.tgvault.app.R
 import com.tgvault.app.core.designsystem.MotionConfig
 import com.tgvault.app.core.designsystem.MotionSpecs
 import com.tgvault.app.core.designsystem.Spacing
-import com.tgvault.app.core.designsystem.currentMotionConfig
 import com.tgvault.app.core.designsystem.components.EmptyState
 import com.tgvault.app.core.designsystem.components.TgTextField
+import com.tgvault.app.core.designsystem.currentMotionConfig
 import com.tgvault.app.core.thumb.ThumbnailCache
 import com.tgvault.app.core.util.FileUtils
 import com.tgvault.app.domain.model.Node
@@ -148,83 +148,83 @@ fun FilesScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    if (state.searching) {
-                        TgTextField(
-                            value = state.query,
-                            onValueChange = viewModel::onQueryChange,
-                            label = stringResource(R.string.files_search_hint),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        Text(stringResource(R.string.tab_files))
-                    }
-                },
-                navigationIcon = {
-                    when {
-                        state.searching ->
-                            IconButton(onClick = { viewModel.onQueryChange("") }) {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    contentDescription = stringResource(R.string.desc_clear_search),
-                                )
-                            }
-                        state.breadcrumbs.isNotEmpty() ->
-                            IconButton(onClick = { viewModel.navigateUp() }) {
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = stringResource(R.string.action_back),
-                                )
-                            }
-                    }
-                },
-                actions = {
-                    if (!state.searching) {
-                        IconButton(onClick = { viewModel.onQueryChange(" ") }) {
-                            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.desc_search))
+            topBar = {
+                TopAppBar(
+                    title = {
+                        if (state.searching) {
+                            TgTextField(
+                                value = state.query,
+                                onValueChange = viewModel::onQueryChange,
+                                label = stringResource(R.string.files_search_hint),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            Text(stringResource(R.string.tab_files))
                         }
-                        SortMenu(state.sort.field, state.sort.ascending, viewModel::setSort)
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (state.breadcrumbs.isNotEmpty() && !state.searching) {
-                Breadcrumbs(state.breadcrumbs) { index ->
-                    // index -1 = gốc; i = lên tới crumbs[i] (lùi size-1-i lần)
-                    val steps = if (index < 0) state.breadcrumbs.size else state.breadcrumbs.size - 1 - index
-                    repeat(steps) { viewModel.navigateUp() }
-                }
-                HorizontalDivider()
-            }
-            if (state.nodes.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Rounded.CloudUpload,
-                    title = stringResource(R.string.files_empty_title),
-                    message = stringResource(R.string.files_empty_message),
-                    actionLabel = stringResource(R.string.files_upload),
-                    onAction = { pickLauncher.launch(arrayOf("*/*")) },
+                    },
+                    navigationIcon = {
+                        when {
+                            state.searching ->
+                                IconButton(onClick = { viewModel.onQueryChange("") }) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.desc_clear_search),
+                                    )
+                                }
+                            state.breadcrumbs.isNotEmpty() ->
+                                IconButton(onClick = { viewModel.navigateUp() }) {
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = stringResource(R.string.action_back),
+                                    )
+                                }
+                        }
+                    },
+                    actions = {
+                        if (!state.searching) {
+                            IconButton(onClick = { viewModel.onQueryChange(" ") }) {
+                                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.desc_search))
+                            }
+                            SortMenu(state.sort.field, state.sort.ascending, viewModel::setSort)
+                        }
+                    },
                 )
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(state.nodes, key = { it.id }) { node ->
-                        NodeRow(
-                            node = node,
-                            parentPath = state.searchPaths[node.id],
-                            onClick = { onNodeTap(node, viewModel, onOpenFile) },
-                            onDownload = { viewModel.download(node) },
-                            onShare = { shareNode(node) },
-                            onRename = { renameTarget = node },
-                            onTrash = { viewModel.trash(node) },
-                        )
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                if (state.breadcrumbs.isNotEmpty() && !state.searching) {
+                    Breadcrumbs(state.breadcrumbs) { index ->
+                        // index -1 = gốc; i = lên tới crumbs[i] (lùi size-1-i lần)
+                        val steps = if (index < 0) state.breadcrumbs.size else state.breadcrumbs.size - 1 - index
+                        repeat(steps) { viewModel.navigateUp() }
+                    }
+                    HorizontalDivider()
+                }
+                if (state.nodes.isEmpty()) {
+                    EmptyState(
+                        icon = Icons.Rounded.CloudUpload,
+                        title = stringResource(R.string.files_empty_title),
+                        message = stringResource(R.string.files_empty_message),
+                        actionLabel = stringResource(R.string.files_upload),
+                        onAction = { pickLauncher.launch(arrayOf("*/*")) },
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(state.nodes, key = { it.id }) { node ->
+                            NodeRow(
+                                node = node,
+                                parentPath = state.searchPaths[node.id],
+                                onClick = { onNodeTap(node, viewModel, onOpenFile) },
+                                onDownload = { viewModel.download(node) },
+                                onShare = { shareNode(node) },
+                                onRename = { renameTarget = node },
+                                onTrash = { viewModel.trash(node) },
+                            )
+                        }
                     }
                 }
             }
-        }
         }
 
         // Scrim khi speed-dial mở — FAB nổi trên scrim (SPEC §15.4)
