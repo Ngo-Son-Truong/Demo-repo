@@ -3,6 +3,9 @@ package com.tgvault.app.feature.settings
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,17 +16,32 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.EnhancedEncryption
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +50,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,6 +74,7 @@ import com.tgvault.app.feature.settings.SettingsViewModel.BackupMessage
  * Cài đặt — các section: Bảo mật (M7-4/7-5), Sao lưu index (M8-5).
  * Mỗi section là composable riêng tự giữ state dialog (giữ độ phức tạp thấp — detekt).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -63,42 +84,91 @@ fun SettingsScreen(
         ),
 ) {
     val config by viewModel.config.collectAsStateWithLifecycle()
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.x6),
-    ) {
-        Text(
-            stringResource(R.string.set_security),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(Spacing.x2))
-        EncryptionSection(viewModel, config)
-        Spacer(Modifier.height(Spacing.x4))
-        HorizontalDivider()
-        Spacer(Modifier.height(Spacing.x4))
-        AppLockSection(viewModel, config)
-        Spacer(Modifier.height(Spacing.x4))
-        HorizontalDivider()
-        Spacer(Modifier.height(Spacing.x4))
-        BackupSection(viewModel, config)
-        Spacer(Modifier.height(Spacing.x4))
-        HorizontalDivider()
-        Spacer(Modifier.height(Spacing.x4))
-        TdlibSection(viewModel, config)
-        Spacer(Modifier.height(Spacing.x4))
-        HorizontalDivider()
-        Spacer(Modifier.height(Spacing.x4))
-        UpdateSection(rootViewModel, viewModel, config)
-        Spacer(Modifier.height(Spacing.x4))
-        HorizontalDivider()
-        Spacer(Modifier.height(Spacing.x4))
-        AboutSection()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = { Text(stringResource(R.string.tab_settings)) },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(Spacing.x4),
+            verticalArrangement = Arrangement.spacedBy(Spacing.x4),
+        ) {
+            // Redesign: mỗi nhóm cài đặt là một card có icon (M3 settings pattern)
+            SettingsCard(Icons.Rounded.EnhancedEncryption, R.string.set_encryption) {
+                EncryptionSection(viewModel, config)
+            }
+            SettingsCard(Icons.Rounded.Fingerprint, R.string.set_applock) {
+                AppLockSection(viewModel, config)
+            }
+            SettingsCard(Icons.Rounded.CloudSync, R.string.set_backup) {
+                BackupSection(viewModel, config)
+            }
+            SettingsCard(Icons.Rounded.Speed, R.string.set_tdlib) {
+                TdlibSection(viewModel, config)
+            }
+            SettingsCard(Icons.Rounded.SystemUpdate, R.string.set_update) {
+                UpdateSection(rootViewModel, viewModel, config)
+            }
+            SettingsCard(Icons.Rounded.Info, R.string.set_about) {
+                AboutSection()
+            }
+        }
     }
 }
+
+/** Card nhóm cài đặt: header icon tonal + tiêu đề, nội dung bên dưới. */
+@Composable
+private fun SettingsCard(
+    icon: ImageVector,
+    titleRes: Int,
+    content: @Composable () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(SETTINGS_CARD_CORNER_DP.dp),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+    ) {
+        Column(Modifier.padding(Spacing.x4)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(SETTINGS_ICON_BADGE_DP.dp)
+                            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(SETTINGS_ICON_DP.dp),
+                    )
+                }
+                Spacer(Modifier.width(Spacing.x3))
+                Text(stringResource(titleRes), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(Spacing.x3))
+            content()
+        }
+    }
+}
+
+private const val SETTINGS_CARD_CORNER_DP = 20
+private const val SETTINGS_ICON_BADGE_DP = 36
+private const val SETTINGS_ICON_DP = 20
 
 // ---------------- Tăng tốc MTProto (TDLib) ----------------
 
@@ -115,12 +185,6 @@ private fun TdlibSection(
     }
     val enabled = config?.tdlibEnabled == true
 
-    Text(
-        stringResource(R.string.set_tdlib),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-    )
-    Spacer(Modifier.height(Spacing.x2))
     Text(
         stringResource(R.string.set_tdlib_hint),
         style = MaterialTheme.typography.bodyMedium,
@@ -184,12 +248,6 @@ private fun UpdateSection(
         }
     }
 
-    Text(
-        stringResource(R.string.set_update),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-    )
-    Spacer(Modifier.height(Spacing.x2))
     Text(
         stringResource(R.string.set_update_current, BuildConfig.VERSION_NAME),
         style = MaterialTheme.typography.bodyMedium,
@@ -283,7 +341,6 @@ private fun EncryptionSection(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.set_encryption), style = MaterialTheme.typography.bodyLarge)
             Text(
                 stringResource(R.string.set_encryption_sub),
                 style = MaterialTheme.typography.bodySmall,
@@ -359,7 +416,6 @@ private fun AppLockSection(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.set_applock), style = MaterialTheme.typography.bodyLarge)
             Text(
                 stringResource(R.string.set_applock_sub),
                 style = MaterialTheme.typography.bodySmall,
@@ -482,12 +538,6 @@ private fun BackupSection(
     val restoreNeedsPassphrase by viewModel.restoreNeedsPassphrase.collectAsStateWithLifecycle()
     var showRestoreConfirm by remember { mutableStateOf(false) }
 
-    Text(
-        stringResource(R.string.set_backup),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-    )
-    Spacer(Modifier.height(Spacing.x2))
     val lastBackup = config?.lastIndexBackupAt
     Text(
         if (lastBackup != null) {
@@ -846,12 +896,6 @@ private fun AboutSection() {
     var showLicenses by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    Text(
-        stringResource(R.string.set_about),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-    )
-    Spacer(Modifier.height(Spacing.x2))
     Text(
         stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
         style = MaterialTheme.typography.bodyMedium,

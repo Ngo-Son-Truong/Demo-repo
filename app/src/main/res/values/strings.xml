@@ -116,7 +116,6 @@
     <string name="onb_enc_ack">I understand and have memorised my passphrase</string>
     <string name="onb_enc_enable">Enable encryption</string>
     <string name="onb_enc_skip">Later</string>
-    <string name="set_security">Security</string>
     <string name="set_encryption">End-to-end encryption</string>
     <string name="set_encryption_sub">Encrypts files uploaded after it’s turned on; existing files are unchanged</string>
     <string name="set_encryption_disable_title">Turn off encryption?</string>
@@ -214,4 +213,10 @@
     <string name="about_licenses">Open-source licenses</string>
     <string name="about_licenses_body">TgVault is built on open-source software:\n\n• Jetpack Compose, Room, WorkManager, DataStore, Navigation, Hilt, Biometric, Splashscreen, Media3 ExoPlayer — Apache License 2.0\n• Kotlin, kotlinx.coroutines, kotlinx.serialization — Apache License 2.0\n• OkHttp, Retrofit — Apache License 2.0\n• Coil — Apache License 2.0\n• Timber — Apache License 2.0\n• Tink — Apache License 2.0\n• Bouncy Castle — Bouncy Castle Licence (MIT-style)\n• tdl-coroutines — Apache License 2.0\n• TDLib — Boost Software License 1.0\n• LeakCanary (debug only) — Apache License 2.0\n• Material Symbols — Apache License 2.0</string>
     <string name="about_source">Source code on GitHub</string>
+
+    <!-- Redesign UX/UI: nhóm truyền tải + FAB speed-dial -->
+    <string name="transfers_group_active">Active</string>
+    <string name="transfers_group_done">Completed</string>
+    <string name="tr_percent">%1$d%%</string>
+    <string name="files_add">Add</string>
 </resources>

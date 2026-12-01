@@ -116,7 +116,6 @@
     <string name="onb_enc_ack">Tôi hiểu và đã ghi nhớ passphrase</string>
     <string name="onb_enc_enable">Bật mã hoá</string>
     <string name="onb_enc_skip">Để sau</string>
-    <string name="set_security">Bảo mật</string>
     <string name="set_encryption">Mã hoá đầu-cuối</string>
     <string name="set_encryption_sub">Chỉ mã hoá tệp upload sau khi bật; tệp cũ giữ nguyên</string>
     <string name="set_encryption_disable_title">Tắt mã hoá?</string>
@@ -214,4 +213,10 @@
     <string name="about_licenses">Giấy phép mã nguồn mở</string>
     <string name="about_licenses_body">TgVault được xây dựng trên phần mềm mã nguồn mở:\n\n• Jetpack Compose, Room, WorkManager, DataStore, Navigation, Hilt, Biometric, Splashscreen, Media3 ExoPlayer — Apache License 2.0\n• Kotlin, kotlinx.coroutines, kotlinx.serialization — Apache License 2.0\n• OkHttp, Retrofit — Apache License 2.0\n• Coil — Apache License 2.0\n• Timber — Apache License 2.0\n• Tink — Apache License 2.0\n• Bouncy Castle — Bouncy Castle Licence (kiểu MIT)\n• tdl-coroutines — Apache License 2.0\n• TDLib — Boost Software License 1.0\n• LeakCanary (chỉ bản debug) — Apache License 2.0\n• Material Symbols — Apache License 2.0</string>
     <string name="about_source">Mã nguồn trên GitHub</string>
+
+    <!-- Redesign UX/UI: nhóm truyền tải + FAB speed-dial -->
+    <string name="transfers_group_active">Đang chạy</string>
+    <string name="transfers_group_done">Hoàn tất</string>
+    <string name="tr_percent">%1$d%%</string>
+    <string name="files_add">Thêm</string>
 </resources>

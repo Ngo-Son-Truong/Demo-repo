@@ -4,7 +4,12 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -44,7 +51,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,8 +60,10 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -79,7 +88,10 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.tgvault.app.R
+import com.tgvault.app.core.designsystem.MotionConfig
+import com.tgvault.app.core.designsystem.MotionSpecs
 import com.tgvault.app.core.designsystem.Spacing
+import com.tgvault.app.core.designsystem.currentMotionConfig
 import com.tgvault.app.core.designsystem.components.EmptyState
 import com.tgvault.app.core.designsystem.components.TgTextField
 import com.tgvault.app.core.thumb.ThumbnailCache
@@ -122,6 +134,7 @@ fun FilesScreen(
     }
 
     var showCreateFolder by remember { mutableStateOf(false) }
+    var dialOpen by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Node?>(null) }
 
     // Share-out: tải về Downloads trước, xong mở chooser (FR-FILE-4)
@@ -133,7 +146,8 @@ fun FilesScreen(
         viewModel.download(node)
     }
 
-    Scaffold(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
         topBar = {
             TopAppBar(
                 title = {
@@ -176,21 +190,6 @@ fun FilesScreen(
                 },
             )
         },
-        floatingActionButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                ExtendedFloatingActionButton(
-                    onClick = { showCreateFolder = true },
-                    icon = { Icon(Icons.Rounded.CreateNewFolder, contentDescription = null) },
-                    text = { Text(stringResource(R.string.files_new_folder)) },
-                )
-                Spacer(Modifier.size(Spacing.x3))
-                ExtendedFloatingActionButton(
-                    onClick = { pickLauncher.launch(arrayOf("*/*")) },
-                    icon = { Icon(Icons.Rounded.UploadFile, contentDescription = null) },
-                    text = { Text(stringResource(R.string.files_upload)) },
-                )
-            }
-        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -222,11 +221,34 @@ fun FilesScreen(
                             onRename = { renameTarget = node },
                             onTrash = { viewModel.trash(node) },
                         )
-                        HorizontalDivider()
                     }
                 }
             }
         }
+        }
+
+        // Scrim khi speed-dial mở — FAB nổi trên scrim (SPEC §15.4)
+        if (dialOpen) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA))
+                    .clickable { dialOpen = false },
+            )
+        }
+        FilesSpeedDial(
+            open = dialOpen,
+            onToggle = { dialOpen = !dialOpen },
+            onUpload = {
+                dialOpen = false
+                pickLauncher.launch(arrayOf("*/*"))
+            },
+            onNewFolder = {
+                dialOpen = false
+                showCreateFolder = true
+            },
+            modifier = Modifier.align(Alignment.BottomEnd),
+        )
     }
 
     if (showCreateFolder) {
@@ -435,16 +457,46 @@ private fun NodeLeadingIcon(node: Node) {
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(LeadingThumbSize).clip(RoundedCornerShape(ThumbCorner)),
-            loading = { Icon(iconFor(node), contentDescription = null) },
-            error = { Icon(iconFor(node), contentDescription = null) },
+            loading = { FileTypeBadge(node) },
+            error = { FileTypeBadge(node) },
         )
     } else {
-        Icon(iconFor(node), contentDescription = null)
+        FileTypeBadge(node)
     }
 }
 
-private val LeadingThumbSize = 40.dp
-private val ThumbCorner = 6.dp
+/** Icon loại tệp trong hộp tonal bo góc (redesign UX/UI); folder = primary, file = surface. */
+@Composable
+private fun FileTypeBadge(node: Node) {
+    Box(
+        modifier =
+            Modifier
+                .size(LeadingThumbSize)
+                .clip(RoundedCornerShape(ThumbCorner))
+                .background(
+                    if (node.isFolder) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            iconFor(node),
+            contentDescription = null,
+            tint =
+                if (node.isFolder) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+        )
+    }
+}
+
+private val LeadingThumbSize = 44.dp
+private val ThumbCorner = 10.dp
 
 private fun iconFor(node: Node): ImageVector =
     if (node.isFolder) {
@@ -540,3 +592,99 @@ private fun ShareOutEffect(
         onConsumed()
     }
 }
+
+// ---------------- Speed-dial FAB (SPEC §15.4: stagger 40 ms, scale + fade) ----------------
+
+@Composable
+private fun FilesSpeedDial(
+    open: Boolean,
+    onToggle: () -> Unit,
+    onUpload: () -> Unit,
+    onNewFolder: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        horizontalAlignment = Alignment.End,
+        modifier = modifier.navigationBarsPadding().padding(Spacing.x4),
+    ) {
+        // index 0 = xa FAB nhất (hiện sau); index 1 = gần FAB (hiện trước) — stagger mở từ FAB lên
+        SpeedDialItem(
+            visible = open,
+            delayIndex = 1,
+            labelRes = R.string.files_upload,
+            icon = Icons.Rounded.UploadFile,
+            onClick = onUpload,
+        )
+        SpeedDialItem(
+            visible = open,
+            delayIndex = 0,
+            labelRes = R.string.files_new_folder,
+            icon = Icons.Rounded.CreateNewFolder,
+            onClick = onNewFolder,
+        )
+        FloatingActionButton(onClick = onToggle) {
+            Icon(
+                if (open) Icons.Rounded.Close else Icons.Rounded.Add,
+                contentDescription = stringResource(R.string.files_add),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpeedDialItem(
+    visible: Boolean,
+    delayIndex: Int,
+    labelRes: Int,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    val motion = currentMotionConfig()
+    AnimatedVisibility(
+        visible = visible,
+        enter =
+            MotionSpecs.fadeIn(motion, MotionConfig.DURATION_SHORT) +
+                scaleIn(
+                    animationSpec =
+                        MotionSpecs.tween(
+                            motion,
+                            MotionConfig.DURATION_SHORT,
+                            delayMs = motion.staggerMs(MotionConfig.STAGGER_SPEED_DIAL) * delayIndex,
+                        ),
+                    initialScale = 0.9f,
+                ),
+        exit =
+            MotionSpecs.fadeOut(motion, MotionConfig.DURATION_SHORT) +
+                scaleOut(
+                    animationSpec = MotionSpecs.tween(motion, MotionConfig.DURATION_SHORT),
+                    targetScale = 0.9f,
+                ),
+    ) {
+        Column(horizontalAlignment = Alignment.End) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shadowElevation = 2.dp,
+                ) {
+                    Text(
+                        stringResource(labelRes),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = Spacing.x3, vertical = Spacing.x1),
+                    )
+                }
+                Spacer(Modifier.width(Spacing.x2))
+                SmallFloatingActionButton(
+                    onClick = onClick,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Icon(icon, contentDescription = stringResource(labelRes))
+                }
+            }
+            Spacer(Modifier.size(Spacing.x3))
+        }
+    }
+}
+
+private const val SCRIM_ALPHA = 0.35f
