@@ -205,4 +205,13 @@
     <string name="set_channel_stable">Chính thức</string>
     <string name="set_channel_beta">Beta</string>
     <string name="set_channel_beta_note">Beta nhận bản mới ngay sau mỗi lần CI build — có thể kém ổn định. Chuyển về Chính thức có hiệu lực khi có bản chính thức mới hơn bản hiện tại (Android không cho cài lùi phiên bản).</string>
+
+    <!-- M10-6: Giới thiệu & giấy phép -->
+    <string name="set_about">Giới thiệu &amp; giấy phép</string>
+    <string name="about_tagline">TgVault biến channel Telegram riêng tư của bạn thành ổ đám mây cá nhân — chia nhỏ, mã hoá và do bạn kiểm soát.</string>
+    <string name="about_version">Phiên bản %1$s</string>
+    <string name="about_risk_body">Tệp nằm trong channel Telegram của CHÍNH BẠN qua Bot API/MTProto — đây không phải tính năng lưu trữ chính thức của Telegram. Thay đổi chính sách/giới hạn của Telegram có thể ảnh hưởng khả dụng, hãy giữ thêm bản sao lưu khác cho dữ liệu quan trọng. TgVault là app độc lập, không liên kết với Telegram.</string>
+    <string name="about_licenses">Giấy phép mã nguồn mở</string>
+    <string name="about_licenses_body">TgVault được xây dựng trên phần mềm mã nguồn mở:\n\n• Jetpack Compose, Room, WorkManager, DataStore, Navigation, Hilt, Biometric, Splashscreen, Media3 ExoPlayer — Apache License 2.0\n• Kotlin, kotlinx.coroutines, kotlinx.serialization — Apache License 2.0\n• OkHttp, Retrofit — Apache License 2.0\n• Coil — Apache License 2.0\n• Timber — Apache License 2.0\n• Tink — Apache License 2.0\n• Bouncy Castle — Bouncy Castle Licence (kiểu MIT)\n• tdl-coroutines — Apache License 2.0\n• TDLib — Boost Software License 1.0\n• LeakCanary (chỉ bản debug) — Apache License 2.0\n• Material Symbols — Apache License 2.0</string>
+    <string name="about_source">Mã nguồn trên GitHub</string>
 </resources>

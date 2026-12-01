@@ -1,5 +1,6 @@
 package com.tgvault.app.feature.settings
 
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
@@ -31,10 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tgvault.app.BuildConfig
@@ -90,6 +93,10 @@ fun SettingsScreen(
         HorizontalDivider()
         Spacer(Modifier.height(Spacing.x4))
         UpdateSection(rootViewModel, viewModel, config)
+        Spacer(Modifier.height(Spacing.x4))
+        HorizontalDivider()
+        Spacer(Modifier.height(Spacing.x4))
+        AboutSection()
     }
 }
 
@@ -831,3 +838,65 @@ private fun PassphraseDialog(
         },
     )
 }
+
+// ---------------- Giới thiệu & giấy phép (M10-6) ----------------
+
+@Composable
+private fun AboutSection() {
+    var showLicenses by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    Text(
+        stringResource(R.string.set_about),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    Spacer(Modifier.height(Spacing.x2))
+    Text(
+        stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(Spacing.x2))
+    Text(
+        stringResource(R.string.about_tagline),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Spacer(Modifier.height(Spacing.x2))
+    Text(
+        stringResource(R.string.about_risk_body),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(Spacing.x3))
+    Row {
+        TgSecondaryButton(onClick = { showLicenses = true }) {
+            Text(stringResource(R.string.about_licenses))
+        }
+        Spacer(Modifier.width(Spacing.x2))
+        TgSecondaryButton(
+            onClick = {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, ABOUT_SOURCE_URL.toUri()),
+                )
+            },
+        ) {
+            Text(stringResource(R.string.about_source))
+        }
+    }
+
+    if (showLicenses) {
+        AlertDialog(
+            onDismissRequest = { showLicenses = false },
+            confirmButton = {
+                TextButton(onClick = { showLicenses = false }) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+            title = { Text(stringResource(R.string.about_licenses)) },
+            text = { Text(stringResource(R.string.about_licenses_body)) },
+        )
+    }
+}
+
+private const val ABOUT_SOURCE_URL = "https://github.com/Ngo-Son-Truong/Demo-repo"
