@@ -28,6 +28,7 @@ class SettingsViewModel
         private val cryptoManager: com.tgvault.app.core.crypto.CryptoManager,
         private val appLockManager: com.tgvault.app.core.security.AppLockManager,
         private val indexBackupManager: com.tgvault.app.core.indexbackup.IndexBackupManager,
+        private val tdSession: com.tgvault.app.core.tdlib.TdSession,
     ) : ViewModel() {
         val config: StateFlow<DriveConfig?> =
             configRepository.config
@@ -54,6 +55,22 @@ class SettingsViewModel
                         Timber.w(e, "bật mã hoá thất bại")
                         _encryptionError.value = true
                     }
+            }
+        }
+
+        /** Lưu api_id/api_hash MTProto + bật/tắt; phiên TDLib tạo lại ở lần phát sau. */
+        fun saveTdlibSettings(
+            apiIdText: String,
+            apiHash: String,
+            enable: Boolean,
+        ) {
+            viewModelScope.launch {
+                configRepository.setTdlibCredentials(
+                    apiId = apiIdText.trim().toIntOrNull(),
+                    apiHash = apiHash.trim().ifBlank { null },
+                )
+                configRepository.setTdlibEnabled(enable)
+                tdSession.invalidate()
             }
         }
 

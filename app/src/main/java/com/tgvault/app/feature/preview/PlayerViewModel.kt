@@ -46,6 +46,9 @@ class PlayerViewModel
         private val nodeRepository: NodeRepository,
         private val gatewayHolder: GatewayHolder,
         private val cryptoManager: com.tgvault.app.core.crypto.CryptoManager,
+        private val configRepository: com.tgvault.app.domain.repository.ConfigRepository,
+        private val tdSession: com.tgvault.app.core.tdlib.TdSession,
+        private val tdlFileClient: com.tgvault.app.core.tdlib.TdlFileClient,
         @ApplicationContext private val context: Context,
     ) : ViewModel() {
         private val nodeId: String = checkNotNull(savedStateHandle["nodeId"])
@@ -82,14 +85,28 @@ class PlayerViewModel
                         } else {
                             null
                         }
+                    // MTProto (TDLib): bật + có api_id/hash + node KHÔNG mã hoá → tải trực
+                    // tiếp từ Datacenter (nhanh hơn hẳn Bot API); còn lại giữ đường Bot API.
+                    val tdFactory =
+                        if (!node.encrypted && tdSession.readyClient() != null) {
+                            Timber.i("phát qua MTProto (TDLib)")
+                            com.tgvault.app.core.playback.TdStreamDataSource.Factory(
+                                node = node,
+                                chunks = chunks,
+                                td = tdlFileClient,
+                            )
+                        } else {
+                            null
+                        }
                     val dataSourceFactory =
-                        NodeStreamDataSource.Factory(
-                            node = node,
-                            chunks = chunks,
-                            gateway = gatewayHolder.current(),
-                            streamCacheRoot = File(context.cacheDir, "stream"),
-                            cipher = cipher,
-                        )
+                        tdFactory
+                            ?: NodeStreamDataSource.Factory(
+                                node = node,
+                                chunks = chunks,
+                                gateway = gatewayHolder.current(),
+                                streamCacheRoot = File(context.cacheDir, "stream"),
+                                cipher = cipher,
+                            )
                     streamFactory = dataSourceFactory
                     prepare(node, dataSourceFactory, kind)
                 } catch (e: Exception) {
@@ -102,7 +119,7 @@ class PlayerViewModel
 
         private fun prepare(
             node: Node,
-            dataSourceFactory: NodeStreamDataSource.Factory,
+            dataSourceFactory: androidx.media3.datasource.DataSource.Factory,
             kind: FileUtils.MimeKind,
         ) {
             val mediaItem =
@@ -160,7 +177,7 @@ class PlayerViewModel
         }
 
         /** Factory của stream đang phát — giữ tham chiếu để shutdown download ngầm khi huỷ. */
-        private var streamFactory: com.tgvault.app.core.playback.NodeStreamDataSource.Factory? = null
+        private var streamFactory: com.tgvault.app.core.playback.ShutdownableDataSourceFactory? = null
 
         /** Thử lại sau lỗi phát: dựng player + DataSource mới hoàn toàn. */
         fun retry() {

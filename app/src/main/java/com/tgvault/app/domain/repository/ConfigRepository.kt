@@ -46,4 +46,12 @@ interface ConfigRepository {
     suspend fun setDownloadTreeUri(value: String?)
 
     suspend fun setOnboardingDone(value: Boolean)
+
+    /** MTProto: lưu api_id/api_hash (my.telegram.org) + bật/tắt tăng tốc TDLib. */
+    suspend fun setTdlibCredentials(
+        apiId: Int?,
+        apiHash: String?,
+    )
+
+    suspend fun setTdlibEnabled(value: Boolean)
 }

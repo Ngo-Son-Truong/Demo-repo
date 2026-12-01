@@ -19,6 +19,11 @@ data class DriveConfig(
     val downloadTreeUri: String?,
     val deviceId: String,
     val onboardingDone: Boolean,
+
+    /** MTProto (TDLib): api_id/api_hash từ my.telegram.org — bật để video tải trực tiếp từ DC. */
+    val tdlibApiId: Int?,
+    val tdlibApiHash: String?,
+    val tdlibEnabled: Boolean,
 ) {
     companion object {
         val DEFAULT =
@@ -39,6 +44,9 @@ data class DriveConfig(
                 downloadTreeUri = null,
                 deviceId = "",
                 onboardingDone = false,
+                tdlibApiId = null,
+                tdlibApiHash = null,
+                tdlibEnabled = false,
             )
     }
 }

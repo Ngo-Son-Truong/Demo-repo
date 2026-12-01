@@ -623,14 +623,14 @@ class NodeStreamDataSource(
         private val gateway: TelegramGateway,
         private val streamCacheRoot: File,
         private val cipher: com.tgvault.app.core.crypto.NodeCipher? = null,
-    ) : androidx.media3.datasource.DataSource.Factory {
+    ) : ShutdownableDataSourceFactory {
         // Executor dùng chung cho mọi DataSource của node này; player release → DataSource đóng.
         private val executor: Executor = Executors.newSingleThreadExecutor()
 
         /** Bật khi player bị HUỶ hẳn (retry/onCleared) → mọi download ngầm dừng, không tải tiếp. */
         private val shutdown = java.util.concurrent.atomic.AtomicBoolean(false)
 
-        fun shutdown() {
+        override fun shutdown() {
             shutdown.set(true)
         }
 

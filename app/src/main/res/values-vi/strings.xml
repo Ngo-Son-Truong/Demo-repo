@@ -190,4 +190,11 @@
     <string name="set_update_current">Phiên bản hiện tại: %1$s</string>
     <string name="set_update_latest">Bạn đang dùng bản mới nhất</string>
     <string name="set_update_failed">Không kiểm tra được cập nhật — kiểm tra kết nối mạng</string>
+    <string name="set_tdlib">Tăng tốc video (MTProto)</string>
+    <string name="set_tdlib_hint">Phát video tải trực tiếp từ Datacenter Telegram qua MTProto (TDLib) thay vì Bot API — nhanh hơn hẳn. Lấy API ID và API Hash tại my.telegram.org → API development tools.</string>
+    <string name="set_tdlib_api_id">API ID</string>
+    <string name="set_tdlib_api_hash">API Hash</string>
+    <string name="set_tdlib_enable">Lưu &amp; bật</string>
+    <string name="set_tdlib_disable">Tắt</string>
+    <string name="set_tdlib_on">Đang bật — video phát qua MTProto</string>
 </resources>

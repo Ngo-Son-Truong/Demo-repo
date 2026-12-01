@@ -47,6 +47,9 @@ class ConfigRepositoryImpl
             val DOWNLOAD_TREE_URI = stringPreferencesKey("downloadTreeUri")
             val DEVICE_ID = stringPreferencesKey("deviceId")
             val ONBOARDING_DONE = booleanPreferencesKey("onboardingDone")
+            val TDLIB_API_ID = intPreferencesKey("tdlibApiId")
+            val TDLIB_API_HASH = stringPreferencesKey("tdlibApiHash")
+            val TDLIB_ENABLED = booleanPreferencesKey("tdlibEnabled")
         }
 
         override val config: Flow<DriveConfig> =
@@ -146,6 +149,24 @@ class ConfigRepositoryImpl
             context.configDataStore.edit { it[Keys.ONBOARDING_DONE] = value }
         }
 
+        override suspend fun setTdlibCredentials(
+            apiId: Int?,
+            apiHash: String?,
+        ) {
+            context.configDataStore.edit { prefs ->
+                if (apiId != null) prefs[Keys.TDLIB_API_ID] = apiId else prefs.remove(Keys.TDLIB_API_ID)
+                if (!apiHash.isNullOrBlank()) {
+                    prefs[Keys.TDLIB_API_HASH] = apiHash
+                } else {
+                    prefs.remove(Keys.TDLIB_API_HASH)
+                }
+            }
+        }
+
+        override suspend fun setTdlibEnabled(value: Boolean) {
+            context.configDataStore.edit { it[Keys.TDLIB_ENABLED] = value }
+        }
+
         private suspend fun ensureDeviceId() {
             val prefs = context.configDataStore.data.first()
             if (prefs[Keys.DEVICE_ID].isNullOrBlank()) {
@@ -174,6 +195,9 @@ class ConfigRepositoryImpl
                 downloadTreeUri = this[Keys.DOWNLOAD_TREE_URI],
                 deviceId = this[Keys.DEVICE_ID].orEmpty(),
                 onboardingDone = this[Keys.ONBOARDING_DONE] ?: false,
+                tdlibApiId = this[Keys.TDLIB_API_ID],
+                tdlibApiHash = this[Keys.TDLIB_API_HASH],
+                tdlibEnabled = this[Keys.TDLIB_ENABLED] ?: false,
             )
 
         private companion object {

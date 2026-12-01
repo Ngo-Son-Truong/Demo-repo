@@ -1,6 +1,7 @@
 # Ma trận phiên bản — lý do ghim từng bản xem docs/DECISIONS.md (mục 2026-11-26)
 [versions]
 agp = "8.13.0"
+tdl-coroutines = "18.0.0"
 kotlin = "2.2.21"
 ksp = "2.2.21-2.0.5"
 gradle = "8.14.3"
@@ -130,3 +131,6 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-plugin" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+
+# TDLib (MTProto) wrapper coroutines — tải file trực tiếp từ DC, bỏ qua Bot API gateway
+tdl-coroutines = { module = "dev.g000sha256:tdl-coroutines", version.ref = "tdl-coroutines" }

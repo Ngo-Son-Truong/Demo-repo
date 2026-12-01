@@ -152,5 +152,8 @@ class AppLockManagerTest {
         downloadTreeUri = null,
         deviceId = "test",
         onboardingDone = true,
+                tdlibApiId = null,
+                tdlibApiHash = null,
+                tdlibEnabled = false,
     )
 }

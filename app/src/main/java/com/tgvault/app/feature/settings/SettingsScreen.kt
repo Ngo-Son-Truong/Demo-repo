@@ -84,7 +84,75 @@ fun SettingsScreen(
         Spacer(Modifier.height(Spacing.x4))
         HorizontalDivider()
         Spacer(Modifier.height(Spacing.x4))
+        TdlibSection(viewModel, config)
+        Spacer(Modifier.height(Spacing.x4))
+        HorizontalDivider()
+        Spacer(Modifier.height(Spacing.x4))
         UpdateSection(rootViewModel)
+    }
+}
+
+// ---------------- Tăng tốc MTProto (TDLib) ----------------
+
+@Composable
+private fun TdlibSection(
+    viewModel: SettingsViewModel,
+    config: DriveConfig?,
+) {
+    var apiId by remember(config?.tdlibApiId) {
+        mutableStateOf(config?.tdlibApiId?.toString().orEmpty())
+    }
+    var apiHash by remember(config?.tdlibApiHash) {
+        mutableStateOf(config?.tdlibApiHash.orEmpty())
+    }
+    val enabled = config?.tdlibEnabled == true
+
+    Text(
+        stringResource(R.string.set_tdlib),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    Spacer(Modifier.height(Spacing.x2))
+    Text(
+        stringResource(R.string.set_tdlib_hint),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(Spacing.x2))
+    if (enabled) {
+        Text(
+            stringResource(R.string.set_tdlib_on),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(Spacing.x2))
+        TgSecondaryButton(onClick = { viewModel.saveTdlibSettings(apiId, apiHash, false) }) {
+            Text(stringResource(R.string.set_tdlib_disable))
+        }
+    } else {
+        OutlinedTextField(
+            value = apiId,
+            onValueChange = { apiId = it },
+            label = { Text(stringResource(R.string.set_tdlib_api_id)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(Spacing.x2))
+        OutlinedTextField(
+            value = apiHash,
+            onValueChange = { apiHash = it },
+            label = { Text(stringResource(R.string.set_tdlib_api_hash)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(Spacing.x2))
+        TgPrimaryButton(
+            onClick = { viewModel.saveTdlibSettings(apiId, apiHash, true) },
+            enabled = apiId.trim().toIntOrNull() != null && apiHash.isNotBlank(),
+        ) {
+            Text(stringResource(R.string.set_tdlib_enable))
+        }
     }
 }
 

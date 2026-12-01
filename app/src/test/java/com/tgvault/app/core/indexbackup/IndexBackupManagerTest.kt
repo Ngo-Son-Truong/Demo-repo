@@ -156,6 +156,9 @@ class IndexBackupManagerTest {
             downloadTreeUri = null,
             deviceId = "dev-test",
             onboardingDone = true,
+                tdlibApiId = null,
+                tdlibApiHash = null,
+                tdlibEnabled = false,
         )
 
     private val configRepository: ConfigRepository =

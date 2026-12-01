@@ -238,6 +238,9 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.compose.ui.test.junit4)
 
+    // TDLib (MTProto): tải video trực tiếp từ Telegram DC thay vì Bot API (nhanh hơn nhiều)
+    implementation(libs.tdl.coroutines)
+
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 }
