@@ -53,6 +53,8 @@ espresso = "3.6.1"
 core-testing = "2.2.0"
 
 [libraries]
+# TDLib (MTProto) wrapper coroutines — tải file trực tiếp từ DC, bỏ qua Bot API gateway
+tdl-coroutines = { module = "dev.g000sha256:tdl-coroutines", version.ref = "tdl-coroutines" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core-ktx" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "core-splashscreen" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
@@ -131,6 +133,3 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-plugin" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
-
-# TDLib (MTProto) wrapper coroutines — tải file trực tiếp từ DC, bỏ qua Bot API gateway
-tdl-coroutines = { module = "dev.g000sha256:tdl-coroutines", version.ref = "tdl-coroutines" }
