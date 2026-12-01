@@ -83,6 +83,7 @@ class TdStreamDataSourceTest {
     private inner class FakeTdClient : TdFileClient {
         val dir = tmp.newFolder("td")
         val downloads = AtomicInteger(0)
+        val offsetByChunk = java.util.concurrent.ConcurrentHashMap<Int, Long>()
         private val flows = HashMap<Int, MutableStateFlow<TdFileState>>()
         private val chunkByFile = HashMap<Int, Int>()
         private var nextId = 0
@@ -112,6 +113,7 @@ class TdStreamDataSourceTest {
             downloads.incrementAndGet()
             val flow = flows[fileId] ?: return null
             val idx = chunkByFile.getValue(fileId)
+            offsetByChunk[idx] = offset
             thread {
                 val start = idx * chunkSize
                 val len = chunks[idx].plainSizeBytes.toInt()
@@ -146,6 +148,7 @@ class TdStreamDataSourceTest {
             chunks = chunks,
             td = td,
             prefetchExecutor = Executor { it.run() },
+            windowAlignBytes = 1,
         )
 
     private fun readAll(ds: TdStreamDataSource): ByteArray {
@@ -182,10 +185,25 @@ class TdStreamDataSourceTest {
 
     @Test
     fun `seek vào giữa chunk trả đúng đuôi dữ liệu`() {
-        val ds = newSource(FakeTdClient())
+        val td = FakeTdClient()
+        val ds = newSource(td)
         ds.open(DataSpec(Uri.parse("tgvault://tdstream/n1"), 11, androidx.media3.common.C.LENGTH_UNSET.toLong()))
         assertArrayEquals(content.copyOfRange(11, content.size), readAll(ds))
         ds.close()
+        // Cửa sổ tải của chunk 1 phải bắt đầu ĐÚNG vị trí tua (offset 3) — không tải lại từ 0
+        assertTrue(td.offsetByChunk[1] == 3L)
+    }
+
+    @Test
+    fun `seek tới vùng chưa tải thì dời cửa sổ tới điểm tua — không chờ tải lọt`() {
+        // Tua tới chunk 3 (byte 26, gần cuối file): cửa sổ phải đặt tại within=2 của chunk 3,
+        // KHÔNG chờ chunk 0..2 tải xong → playback tiếp tục ngay.
+        val td = FakeTdClient()
+        val ds = newSource(td)
+        ds.open(DataSpec(Uri.parse("tgvault://tdstream/n1"), 26, androidx.media3.common.C.LENGTH_UNSET.toLong()))
+        assertArrayEquals(content.copyOfRange(26, content.size), readAll(ds))
+        ds.close()
+        assertTrue(td.offsetByChunk[3] == 2L)
     }
 
     @Test

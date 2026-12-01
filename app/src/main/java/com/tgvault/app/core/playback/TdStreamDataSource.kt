@@ -41,6 +41,7 @@ class TdStreamDataSource(
     private val td: TdFileClient,
     private val prefetchExecutor: Executor,
     private val shutdown: AtomicBoolean = AtomicBoolean(false),
+    private val windowAlignBytes: Long = WINDOW_ALIGN_BYTES,
 ) : DataSource {
     private var opened = false
     private var position = 0L
@@ -98,6 +99,12 @@ class TdStreamDataSource(
 
         fun update(s: TdFileState) {
             synchronized(lock) {
+                // Bỏ qua update TRỄ của cửa sổ cũ: sau khi seek đã dời windowStart lên cao,
+                // update cũ (offset nhỏ) mà ghi đè sẽ làm reader chờ nhầm vùng → treo.
+                if (!s.completed && s.downloadOffset < windowStart) {
+                    lock.notifyAll()
+                    return
+                }
                 fileId = s.fileId
                 if (s.localPath.isNotBlank()) localPath = s.localPath
                 windowStart = s.downloadOffset
@@ -151,10 +158,10 @@ class TdStreamDataSource(
         val chunkLen = chunks[chunkIdx].plainSizeBytes
 
         val st = ensureChunk(chunkIdx, within, PRIORITY_FOREGROUND)
-        // Tua ngược trước cửa sổ tải hiện tại → chuyển cửa sổ TDLib về vị trí cần
-        if (!st.completed && st.fileId >= 0 && within < st.windowStart) {
-            runBlocking { td.startDownload(st.fileId, within, PRIORITY_FOREGROUND) }?.let(st::update)
-        }
+        // Seek: điểm đọc nằm NGOÀI cửa sổ tải (trước windowStart, hoặc xa hơn đầu tải
+        // quá REPOSITION_GAP) → dời cửa sổ TDLib tới điểm tua thay vì chờ tải lọt phần
+        // giữa (đây là nguyên nhân "tua là đứng im": cửa sổ cũ ở đầu file, chờ tới 90%).
+        requestWindow(st, within)
 
         val end = waitReadable(st, within, chunkLen)
         val path = st.localPath ?: throw IOException("chunk $chunkIdx chưa có file local trong TDLib")
@@ -171,18 +178,61 @@ class TdStreamDataSource(
         return got
     }
 
+    /**
+     * Dời cửa sổ tải TDLib tới vị trí cần đọc. Offset align xuống [windowAlignBytes]
+     * (TDLib tải theo part 256KB; align tránh lỗi offset lẻ). Cập nhật lạc quan
+     * windowStart/prefix — updateFile kế tiếp sẽ chính xác hoá; thất bại → fail để
+     * ExoPlayer báo lỗi (nút Thử lại) thay vì treo im.
+     */
+    private fun requestWindow(
+        st: ChunkState,
+        within: Long,
+    ) {
+        if (st.completed) return
+        val head = st.windowStart + st.prefix
+        val outOfWindow = within < st.windowStart || within > head + REPOSITION_GAP_BYTES
+        if (!outOfWindow) return
+        val aligned = within / windowAlignBytes * windowAlignBytes
+        st.windowStart = aligned
+        st.prefix = 0
+        val fid = st.fileId
+        if (fid >= 0) {
+            streamExecutor.execute {
+                runBlocking {
+                    val moved = td.startDownload(fid, aligned, PRIORITY_FOREGROUND)
+                    if (moved != null) st.update(moved) else st.fail(IOException("downloadFile thất bại khi seek"))
+                }
+            }
+        }
+        // fileId chưa có (đang resolve) → runChunk đọc st.windowStart lúc startDownload
+    }
+
     /** Chờ tới khi [within] có ít nhất 1 byte đọc được (hoặc xong/lỗi/đóng). */
     private fun waitReadable(
         st: ChunkState,
         within: Long,
         chunkLen: Long,
     ): Long {
+        var lastEnd = -1L
+        var stagnantRounds = 0
         synchronized(st.lock) {
             while (opened &&
                 st.failure == null &&
                 st.readableEnd(within, chunkLen) <= within
             ) {
-                st.lock.wait()
+                st.lock.wait(PROGRESS_WATCHDOG_MS)
+                // Watchdog: cửa sổ không nhúc nhích quá nhiều hiệp → lỗi hoá (ExoPlayer
+                // hiện nút Thử lại) thay vì treo im vĩnh viễn.
+                val e = st.readableEnd(within, chunkLen)
+                if (e == lastEnd) {
+                    stagnantRounds++
+                    if (stagnantRounds >= WATCHDOG_MAX_ROUNDS) {
+                        throw IOException("tải chunk ${st.idx} không tiến triển (timeout)")
+                    }
+                } else {
+                    stagnantRounds = 0
+                    lastEnd = e
+                }
             }
             st.failure?.let { throw it }
         }
@@ -212,14 +262,14 @@ class TdStreamDataSource(
         val st = synchronized(states) { states.getOrPut(idx) { ChunkState(idx) } }
         if (st.started) return st
         st.started = true
-        streamExecutor.execute { runChunk(st, fromOffset, priority) }
+        st.windowStart = fromOffset
+        streamExecutor.execute { runChunk(st, priority) }
         return st
     }
 
     /** Nhiệm vụ nền: resolve → startDownload → collect updateFile tới khi xong/đóng. */
     private fun runChunk(
         st: ChunkState,
-        fromOffset: Long,
         priority: Int,
     ) {
         runBlocking {
@@ -230,7 +280,8 @@ class TdStreamDataSource(
                     td.resolveRemoteFile(remoteId)
                         ?: throw IOException("TDLib không resolve được file của chunk ${st.idx}")
                 st.update(resolved)
-                td.startDownload(resolved.fileId, fromOffset, priority)?.let(st::update)
+                // Đọc windowStart MỚI NHẤT — seek có thể đã dời cửa sổ trong lúc resolve
+                td.startDownload(resolved.fileId, st.windowStart, priority)?.let(st::update)
                 td.watchFile(resolved.fileId)
                     .takeWhile { s ->
                         st.update(s)
@@ -326,5 +377,15 @@ class TdStreamDataSource(
 
         /** Chunk prefetch ngầm — thấp hơn foreground nhưng vẫn cao. */
         private const val PRIORITY_BACKGROUND = 16
+
+        /** Offset cửa sổ tải align 1MB (bội số part 256KB của TDLib). */
+        const val WINDOW_ALIGN_BYTES = 1024L * 1024
+
+        /** Seek vượt đầu tải quá 4MB → dời cửa sổ thay vì chờ tải lọt phần giữa. */
+        private const val REPOSITION_GAP_BYTES = 4L * 1024 * 1024
+
+        /** Watchdog: 5s/hiệp × 4 hiệp không tiến triển → lỗi hoá thay vì treo im. */
+        private const val PROGRESS_WATCHDOG_MS = 5_000L
+        private const val WATCHDOG_MAX_ROUNDS = 4
     }
 }
