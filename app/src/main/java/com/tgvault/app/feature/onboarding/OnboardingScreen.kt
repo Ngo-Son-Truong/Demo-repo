@@ -58,12 +58,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tgvault.app.R
 import com.tgvault.app.core.designsystem.MotionConfig
 import com.tgvault.app.core.designsystem.MotionSpecs
-import com.tgvault.app.core.designsystem.currentMotionConfig
 import com.tgvault.app.core.designsystem.Spacing
 import com.tgvault.app.core.designsystem.components.TgCard
 import com.tgvault.app.core.designsystem.components.TgPrimaryButton
 import com.tgvault.app.core.designsystem.components.TgSecondaryButton
 import com.tgvault.app.core.designsystem.components.TgTextField
+import com.tgvault.app.core.designsystem.currentMotionConfig
 
 /**
  * Onboarding theo SPEC §15.3 màn 2: Welcome → CreateBot → EnterToken →

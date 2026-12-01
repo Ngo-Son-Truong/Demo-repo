@@ -33,8 +33,7 @@ object FileUtils {
      * "1,5 MB" (vi) / "1.5 MB" (en) — đơn vị SI, số theo locale mặc định (M10-3, SPEC §15.5).
      * Dùng Locale default thay vì US để dấu thập phân đúng ngôn ngữ người dùng.
      */
-    fun formatBytes(bytes: Long): String =
-        formatBytes(bytes, Locale.getDefault())
+    fun formatBytes(bytes: Long): String = formatBytes(bytes, Locale.getDefault())
 
     /** Bản có locale tường minh — cho phép test và caller cần kết quả ổn định. */
     fun formatBytes(
