@@ -8,8 +8,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -59,6 +57,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tgvault.app.R
 import com.tgvault.app.core.designsystem.MotionConfig
+import com.tgvault.app.core.designsystem.MotionSpecs
+import com.tgvault.app.core.designsystem.currentMotionConfig
 import com.tgvault.app.core.designsystem.Spacing
 import com.tgvault.app.core.designsystem.components.TgCard
 import com.tgvault.app.core.designsystem.components.TgPrimaryButton
@@ -73,6 +73,7 @@ import com.tgvault.app.core.designsystem.components.TgTextField
 @Composable
 fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val motion = currentMotionConfig()
 
     Column(modifier = Modifier.fillMaxSize().padding(Spacing.x6)) {
         // Thanh tiến trình bước (§15.3 màn 2)
@@ -88,14 +89,14 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = hiltViewModel()) {
                 val forward = targetState.ordinal > initialState.ordinal
                 (
                     slideInHorizontally(
-                        animationSpec = tween(MotionConfig.DURATION_NAV),
+                        animationSpec = MotionSpecs.tween(motion, MotionConfig.DURATION_NAV),
                         initialOffsetX = { if (forward) it / 3 else -it / 3 },
-                    ) + fadeIn(tween(MotionConfig.DURATION_NAV))
+                    ) + MotionSpecs.fadeIn(motion, MotionConfig.DURATION_NAV)
                 ).togetherWith(
                     slideOutHorizontally(
-                        animationSpec = tween(MotionConfig.DURATION_NAV),
+                        animationSpec = MotionSpecs.tween(motion, MotionConfig.DURATION_NAV),
                         targetOffsetX = { if (forward) -it / 3 else it / 3 },
-                    ) + fadeOut(tween(MotionConfig.DURATION_NAV)),
+                    ) + MotionSpecs.fadeOut(motion, MotionConfig.DURATION_NAV),
                 )
             },
             label = "onboardingStep",
@@ -280,14 +281,19 @@ private fun ConnectChannelStep(
         Text(stringResource(R.string.onb_channel_intro), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(Spacing.x6))
         if (state.waitingForChannel) {
-            // Chỉ báo "nhịp thở" (§15.3 màn 2.4)
-            val infinite = rememberInfiniteTransition(label = "breathing")
-            val alpha by infinite.animateFloat(
-                initialValue = 0.35f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-                label = "breathingAlpha",
-            )
+            // Chỉ báo "nhịp thở" (§15.3 màn 2.4); reduce-motion → hiển thị tĩnh (§15.4)
+            val motion = currentMotionConfig()
+            val alpha by
+                if (motion.reduceMotion) {
+                    remember { mutableStateOf(1f) }
+                } else {
+                    rememberInfiniteTransition(label = "breathing").animateFloat(
+                        initialValue = 0.35f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+                        label = "breathingAlpha",
+                    )
+                }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(modifier = Modifier.size(Spacing.x6).alpha(alpha))
                 Spacer(Modifier.size(Spacing.x3))

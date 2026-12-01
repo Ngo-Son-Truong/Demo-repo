@@ -78,6 +78,10 @@
     <string name="files_trash">Chuyển vào thùng rác</string>
     <string name="files_name_label">Tên</string>
     <string name="files_search_hint">Tìm tệp</string>
+    <string name="desc_clear_search">Xoá tìm kiếm</string>
+    <string name="desc_search">Tìm kiếm</string>
+    <string name="desc_sort">Sắp xếp</string>
+    <string name="desc_more_actions">Thêm tuỳ chọn</string>
     <string name="files_sort_name">Tên</string>
     <string name="files_sort_date">Ngày</string>
     <string name="files_sort_size">Kích thước</string>

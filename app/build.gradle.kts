@@ -26,6 +26,8 @@ android {
         versionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull() ?: 1
         versionName = providers.gradleProperty("appVersionName").getOrElse("0.1.0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // M10-4: app chỉ ship en + vi → loại tài nguyên locale thừa từ thư viện (nhỏ APK hơn)
+        resourceConfigurations += setOf("en", "vi")
     }
 
     signingConfigs {
@@ -243,4 +245,6 @@ dependencies {
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
+    // M10-4: LeakCanary tự chạy trong debug, cảnh báo leak Activity/Fragment/ViewModel
+    debugImplementation(libs.leakcanary)
 }

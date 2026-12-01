@@ -28,6 +28,7 @@ serialization = "1.9.0"
 retrofit = "3.0.0"
 okhttp = "4.12.0"
 timber = "5.0.1"
+leakcanary = "2.14"
 
 # Các mốc sau (M5–M10) — ghim sẵn, chưa wire
 coil = "3.2.0"
@@ -102,6 +103,8 @@ okhttp-logging-interceptor = { module = "com.squareup.okhttp3:logging-intercepto
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp" }
 
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
+# M10-4: phát hiện rò rỉ bộ nhớ trong bản debug (chỉ debugImplementation)
+leakcanary = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
 
 # M5–M10 (chưa wire — xem [versions])
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }

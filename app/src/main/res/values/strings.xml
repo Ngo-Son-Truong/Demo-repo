@@ -78,6 +78,10 @@
     <string name="files_trash">Move to Trash</string>
     <string name="files_name_label">Name</string>
     <string name="files_search_hint">Search files</string>
+    <string name="desc_clear_search">Clear search</string>
+    <string name="desc_search">Search</string>
+    <string name="desc_sort">Sort</string>
+    <string name="desc_more_actions">More actions</string>
     <string name="files_sort_name">Name</string>
     <string name="files_sort_date">Date</string>
     <string name="files_sort_size">Size</string>

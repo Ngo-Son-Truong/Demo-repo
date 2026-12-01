@@ -29,13 +29,23 @@ object FileUtils {
             }
         }
 
-    /** "1,5 MB" theo đơn vị SI — trung lập ngôn ngữ (SPEC §15.5). */
+    /**
+     * "1,5 MB" (vi) / "1.5 MB" (en) — đơn vị SI, số theo locale mặc định (M10-3, SPEC §15.5).
+     * Dùng Locale default thay vì US để dấu thập phân đúng ngôn ngữ người dùng.
+     */
     fun formatBytes(bytes: Long): String =
+        formatBytes(bytes, Locale.getDefault())
+
+    /** Bản có locale tường minh — cho phép test và caller cần kết quả ổn định. */
+    fun formatBytes(
+        bytes: Long,
+        locale: Locale,
+    ): String =
         when {
             bytes < 1_000 -> "$bytes B"
-            bytes < 1_000_000 -> String.format(Locale.US, "%.1f KB", bytes / 1_000f)
-            bytes < 1_000_000_000 -> String.format(Locale.US, "%.1f MB", bytes / 1_000_000f)
-            else -> String.format(Locale.US, "%.2f GB", bytes / 1_000_000_000f)
+            bytes < 1_000_000 -> String.format(locale, "%.1f KB", bytes / 1_000f)
+            bytes < 1_000_000_000 -> String.format(locale, "%.1f MB", bytes / 1_000_000f)
+            else -> String.format(locale, "%.2f GB", bytes / 1_000_000_000f)
         }
 
     enum class MimeKind { IMAGE, VIDEO, AUDIO, PDF, ZIP, DOC, SHEET, SLIDE, TEXT, OTHER }

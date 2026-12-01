@@ -152,18 +152,24 @@ fun FilesScreen(
                     when {
                         state.searching ->
                             IconButton(onClick = { viewModel.onQueryChange("") }) {
-                                Icon(Icons.Rounded.Close, contentDescription = null)
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.desc_clear_search),
+                                )
                             }
                         state.breadcrumbs.isNotEmpty() ->
                             IconButton(onClick = { viewModel.navigateUp() }) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = stringResource(R.string.action_back),
+                                )
                             }
                     }
                 },
                 actions = {
                     if (!state.searching) {
                         IconButton(onClick = { viewModel.onQueryChange(" ") }) {
-                            Icon(Icons.Rounded.Search, contentDescription = null)
+                            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.desc_search))
                         }
                         SortMenu(state.sort.field, state.sort.ascending, viewModel::setSort)
                     }
@@ -286,7 +292,7 @@ private fun SortMenu(
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Rounded.Sort, contentDescription = null)
+            Icon(Icons.Rounded.Sort, contentDescription = stringResource(R.string.desc_sort))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
@@ -368,7 +374,7 @@ private fun NodeRow(
                 }
                 Box {
                     IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = null)
+                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.desc_more_actions))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         if (!node.isFolder && node.status == NodeStatus.READY) {
