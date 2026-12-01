@@ -46,7 +46,6 @@ class PlayerViewModel
         private val nodeRepository: NodeRepository,
         private val gatewayHolder: GatewayHolder,
         private val cryptoManager: com.tgvault.app.core.crypto.CryptoManager,
-        private val configRepository: com.tgvault.app.domain.repository.ConfigRepository,
         private val tdSession: com.tgvault.app.core.tdlib.TdSession,
         private val tdlFileClient: com.tgvault.app.core.tdlib.TdlFileClient,
         @ApplicationContext private val context: Context,
