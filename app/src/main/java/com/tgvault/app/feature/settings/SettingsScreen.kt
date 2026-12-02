@@ -1,8 +1,8 @@
 package com.tgvault.app.feature.settings
 
-import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -21,7 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Speed
@@ -30,10 +36,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Dialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -53,12 +61,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tgvault.app.BuildConfig
@@ -88,6 +97,7 @@ fun SettingsScreen(
         ),
 ) {
     val config by viewModel.config.collectAsStateWithLifecycle()
+    var donationMethod by remember { mutableStateOf<DonationMethod?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.fillMaxSize().liquidBackdrop().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -141,10 +151,17 @@ fun SettingsScreen(
             SettingsCard(Icons.Rounded.SystemUpdate, R.string.set_update) {
                 UpdateSection(rootViewModel, viewModel, config)
             }
+            SettingsCard(Icons.Rounded.Favorite, R.string.donate_section_title) {
+                DonationSection(onSelect = { donationMethod = it })
+            }
             SettingsCard(Icons.Rounded.Info, R.string.set_about) {
                 AboutSection()
             }
         }
+    }
+
+    donationMethod?.let { method ->
+        DonationQrDialog(method = method, onDismiss = { donationMethod = null })
     }
 }
 
@@ -915,13 +932,118 @@ private fun PassphraseDialog(
     )
 }
 
+// ---------------- Ủng hộ tác giả ----------------
+
+private enum class DonationMethod { MBBANK, MOMO }
+
+@Composable
+private fun DonationSection(onSelect: (DonationMethod) -> Unit) {
+    Text(
+        stringResource(R.string.donate_description),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(Spacing.x3))
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.x2), modifier = Modifier.fillMaxWidth()) {
+        TgSecondaryButton(onClick = { onSelect(DonationMethod.MBBANK) }, modifier = Modifier.weight(1f)) {
+            Icon(Icons.Rounded.AccountBalance, contentDescription = null)
+            Spacer(Modifier.width(Spacing.x2))
+            Text(stringResource(R.string.donate_mbbank))
+        }
+        TgSecondaryButton(onClick = { onSelect(DonationMethod.MOMO) }, modifier = Modifier.weight(1f)) {
+            Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null)
+            Spacer(Modifier.width(Spacing.x2))
+            Text(stringResource(R.string.donate_momo))
+        }
+    }
+}
+
+@Composable
+private fun DonationQrDialog(
+    method: DonationMethod,
+    onDismiss: () -> Unit,
+) {
+    val imageRes =
+        when (method) {
+            DonationMethod.MBBANK -> R.drawable.qr_support_mbbank
+            DonationMethod.MOMO -> R.drawable.qr_support_momo
+        }
+    val titleRes =
+        when (method) {
+            DonationMethod.MBBANK -> R.string.donate_mbbank
+            DonationMethod.MOMO -> R.string.donate_momo
+        }
+    val descriptionRes =
+        when (method) {
+            DonationMethod.MBBANK -> R.string.donate_mbbank_qr_desc
+            DonationMethod.MOMO -> R.string.donate_momo_qr_desc
+        }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Box(Modifier.fillMaxSize().liquidBackdrop()) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(horizontal = Spacing.x4, vertical = Spacing.x3),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.donate_qr_title, stringResource(titleRes)),
+                            style = MaterialTheme.typography.headlineLarge,
+                        )
+                        Text(
+                            stringResource(descriptionRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.liquidGlass(CircleShape, elevation = 2.dp),
+                    ) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close))
+                    }
+                }
+                Spacer(Modifier.height(Spacing.x3))
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .liquidGlass(RoundedCornerShape(24.dp), elevation = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(imageRes),
+                        contentDescription = stringResource(descriptionRes),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(Spacing.x2),
+                    )
+                }
+                Spacer(Modifier.height(Spacing.x3))
+                Text(
+                    stringResource(R.string.donate_thanks),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
 // ---------------- Giới thiệu & giấy phép (M10-6) ----------------
 
 @Composable
 private fun AboutSection() {
     var showLicenses by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-
     Text(
         stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
         style = MaterialTheme.typography.bodyMedium,
@@ -939,20 +1061,11 @@ private fun AboutSection() {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(Spacing.x3))
-    Row {
-        TgSecondaryButton(onClick = { showLicenses = true }) {
-            Text(stringResource(R.string.about_licenses))
-        }
-        Spacer(Modifier.width(Spacing.x2))
-        TgSecondaryButton(
-            onClick = {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW, ABOUT_SOURCE_URL.toUri()),
-                )
-            },
-        ) {
-            Text(stringResource(R.string.about_source))
-        }
+    TgSecondaryButton(
+        onClick = { showLicenses = true },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(R.string.about_licenses))
     }
 
     if (showLicenses) {
@@ -968,5 +1081,3 @@ private fun AboutSection() {
         )
     }
 }
-
-private const val ABOUT_SOURCE_URL = "https://github.com/Ngo-Son-Truong/TgVault"

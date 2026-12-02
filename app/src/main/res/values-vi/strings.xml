@@ -211,7 +211,23 @@
     <string name="about_risk_body">Tệp nằm trong channel Telegram của CHÍNH BẠN qua Bot API/MTProto — đây không phải tính năng lưu trữ chính thức của Telegram. Thay đổi chính sách/giới hạn của Telegram có thể ảnh hưởng khả dụng, hãy giữ thêm bản sao lưu khác cho dữ liệu quan trọng. TgVault là app độc lập, không liên kết với Telegram.</string>
     <string name="about_licenses">Giấy phép mã nguồn mở</string>
     <string name="about_licenses_body">TgVault được xây dựng trên phần mềm mã nguồn mở:\n\n• Jetpack Compose, Room, WorkManager, DataStore, Navigation, Hilt, Biometric, Splashscreen, Media3 ExoPlayer — Apache License 2.0\n• Kotlin, kotlinx.coroutines, kotlinx.serialization — Apache License 2.0\n• OkHttp, Retrofit — Apache License 2.0\n• Coil — Apache License 2.0\n• Timber — Apache License 2.0\n• Tink — Apache License 2.0\n• Bouncy Castle — Bouncy Castle Licence (kiểu MIT)\n• tdl-coroutines — Apache License 2.0\n• TDLib — Boost Software License 1.0\n• LeakCanary (chỉ bản debug) — Apache License 2.0\n• Material Symbols — Apache License 2.0</string>
-    <string name="about_source">Mã nguồn trên GitHub</string>
+    <string name="donate_section_title">Ủng hộ tác giả</string>
+    <string name="donate_description">Chọn phương thức thanh toán để ủng hộ TgVault tiếp tục phát triển.</string>
+    <string name="donate_mbbank">MBBank</string>
+    <string name="donate_momo">MoMo</string>
+    <string name="donate_qr_title">Ủng hộ qua %1$s</string>
+    <string name="donate_mbbank_qr_desc">Quét mã VietQR MBBank bằng ứng dụng ngân hàng để chuyển khoản.</string>
+    <string name="donate_momo_qr_desc">Quét mã MoMo bằng ứng dụng MoMo để ủng hộ tác giả.</string>
+    <string name="donate_thanks">Cảm ơn bạn đã ủng hộ tác giả phát triển ứng dụng.</string>
+    <string name="action_close">Đóng</string>
+    <string name="preview_image_title">Xem trước ảnh</string>
+    <string name="preview_zoom_in">Phóng to</string>
+    <string name="preview_zoom_out">Thu nhỏ</string>
+    <string name="preview_reset_zoom">Đặt lại thu phóng</string>
+    <string name="player_play">Phát video</string>
+    <string name="player_pause">Tạm dừng video</string>
+    <string name="player_fullscreen">Ẩn điều khiển</string>
+    <string name="player_video_label">Video</string>
 
     <!-- Redesign UX/UI: nhóm truyền tải + FAB speed-dial -->
     <string name="tr_percent">%1$d%%</string>

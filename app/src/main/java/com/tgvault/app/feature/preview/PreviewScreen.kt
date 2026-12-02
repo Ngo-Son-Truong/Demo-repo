@@ -2,15 +2,25 @@ package com.tgvault.app.feature.preview
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -20,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -30,17 +41,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.graphics.createBitmap
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tgvault.app.R
 import com.tgvault.app.core.designsystem.Spacing
+import com.tgvault.app.core.designsystem.TgTextStyles
+import com.tgvault.app.core.designsystem.liquidGlass
+import com.tgvault.app.core.util.FileUtils
+import com.tgvault.app.domain.model.Node
 import java.io.File
 
 /**
@@ -54,6 +72,13 @@ fun PreviewScreen(
     viewModel: PreviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val imageContent = state.content as? PreviewContent.Image
+    val imageNode = state.node
+    if (imageContent != null && imageNode != null && !state.loading && state.error == null) {
+        ImmersiveImageViewer(imageContent.bitmap, imageNode, onBack)
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -93,45 +118,56 @@ fun PreviewScreen(
 @Composable
 private fun PreviewBody(content: PreviewContent) {
     when (content) {
-        is PreviewContent.Image -> ImagePreview(content.bitmap)
+        is PreviewContent.Image -> ImagePreview(content.bitmap, null, {})
         is PreviewContent.TextContent -> TextPreview(content.text, content.truncated)
         is PreviewContent.Pdf -> PdfPreview(content.file)
     }
 }
 
-// ---------------- Ảnh: pinch-zoom + pan ----------------
+// ---------------- Ảnh: full-screen canvas + floating glass chrome ----------------
 
 @Composable
-private fun ImagePreview(bitmap: Bitmap) {
+private fun ImagePreview(
+    bitmap: Bitmap,
+    node: Node?,
+    onBack: () -> Unit,
+) {
+    ImmersiveImageViewer(bitmap, node, onBack)
+}
+
+@Composable
+private fun ImmersiveImageViewer(
+    bitmap: Bitmap,
+    node: Node?,
+    onBack: () -> Unit,
+) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-
     Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, _ ->
-                        scale = (scale * zoom).coerceIn(1f, 6f)
-                        offset = if (scale > 1f) offset + pan else Offset.Zero
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onDoubleTap = {
-                            scale = if (scale > 1f) 1f else 2.5f
-                            if (scale == 1f) offset = Offset.Zero
-                        },
-                    )
-                },
+        modifier = Modifier.fillMaxSize().background(Color(0xFF0C0E15)),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             bitmap = bitmap.asImageBitmap(),
-            contentDescription = null,
+            contentDescription = node?.name,
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             modifier =
                 Modifier
                     .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(1f, 6f)
+                            offset = if (scale > 1f) offset + pan else Offset.Zero
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                scale = if (scale > 1f) 1f else 2.5f
+                                if (scale == 1f) offset = Offset.Zero
+                            },
+                        )
+                    }
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
@@ -139,6 +175,98 @@ private fun ImagePreview(bitmap: Bitmap) {
                         translationY = offset.y
                     },
         )
+
+        Surface(
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = Spacing.x4, vertical = Spacing.x2)
+                    .liquidGlass(RoundedCornerShape(24.dp), elevation = 10.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = Color.Transparent,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = Spacing.x2, vertical = Spacing.x1),
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.liquidGlass(CircleShape, elevation = 1.dp)) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back),
+                    )
+                }
+                Spacer(Modifier.width(Spacing.x2))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        node?.name ?: stringResource(R.string.preview_image_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (node != null) {
+                            "${FileUtils.formatBytes(node.sizeBytes)} · ${bitmap.width}×${bitmap.height}"
+                        } else {
+                            "${bitmap.width}×${bitmap.height}"
+                        },
+                        style = TgTextStyles.monoSm,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.width(Spacing.x2))
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Transparent,
+                    modifier = Modifier.liquidGlass(CircleShape, elevation = 1.dp),
+                ) {
+                    Text(
+                        "1 / 1",
+                        style = TgTextStyles.monoSm,
+                        modifier = Modifier.padding(horizontal = Spacing.x3, vertical = Spacing.x2),
+                    )
+                }
+            }
+        }
+
+        Surface(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = Spacing.x4, vertical = Spacing.x3)
+                    .liquidGlass(CircleShape, elevation = 12.dp),
+            shape = CircleShape,
+            color = Color.Transparent,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(Spacing.x1)) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
+                )
+                Spacer(Modifier.width(Spacing.x2))
+                Text("1 / 1", style = TgTextStyles.monoSm)
+                Spacer(Modifier.width(Spacing.x2))
+                IconButton(
+                    onClick = {
+                        scale = (scale / 1.4f).coerceAtLeast(1f)
+                        if (scale == 1f) offset = Offset.Zero
+                    },
+                ) {
+                    Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.preview_zoom_out))
+                }
+                IconButton(onClick = { scale = 1f; offset = Offset.Zero }) {
+                    Icon(Icons.Rounded.RestartAlt, contentDescription = stringResource(R.string.preview_reset_zoom))
+                }
+                IconButton(onClick = { scale = (scale * 1.4f).coerceAtMost(6f) }) {
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.preview_zoom_in))
+                }
+            }
+        }
     }
 }
 
