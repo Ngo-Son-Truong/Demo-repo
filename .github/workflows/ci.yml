@@ -273,6 +273,7 @@ jobs:
           # promote thủ công: gh release edit v<ver> --prerelease=false --latest
           # (hoặc tick lại trên GitHub UI) → app kênh Chính thức mới thấy.
           gh release create "v${VERSION}" \
+            --target "${{ github.sha }}" \
             --prerelease \
             --title "TgVault v${VERSION} (beta)" \
             --notes "Bản BETA tự động từ commit ${{ github.sha }} (release + R8). Ký: ${SIGNING_NOTE}. App ở kênh Beta sẽ thấy ngay (Cài đặt → Cập nhật → Beta). Test ổn → promote: gh release edit v${VERSION} --prerelease=false --latest để kênh Chính thức nhận." \
