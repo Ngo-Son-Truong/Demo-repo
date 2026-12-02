@@ -73,9 +73,7 @@ class DashboardViewModel
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState())
 
-        private fun aggregateCategories(
-            rows: List<com.tgvault.app.domain.model.MimeSize>,
-        ): List<CategoryStat> {
+        private fun aggregateCategories(rows: List<com.tgvault.app.domain.model.MimeSize>): List<CategoryStat> {
             val grouped = mutableMapOf<Category, Pair<Long, Long>>()
             rows.forEach { row ->
                 val cat =

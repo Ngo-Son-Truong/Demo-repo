@@ -81,9 +81,9 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.tgvault.app.R
 import com.tgvault.app.core.designsystem.Spacing
+import com.tgvault.app.core.designsystem.TgTextStyles
 import com.tgvault.app.core.designsystem.components.EmptyState
 import com.tgvault.app.core.designsystem.components.TgTextField
-import com.tgvault.app.core.designsystem.TgTextStyles
 import com.tgvault.app.core.thumb.ThumbnailCache
 import com.tgvault.app.core.util.FileUtils
 import com.tgvault.app.domain.model.FolderStat
