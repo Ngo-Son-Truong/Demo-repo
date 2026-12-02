@@ -261,6 +261,9 @@ private fun ImmersiveImageViewer(
                 Spacer(Modifier.width(Spacing.x2))
                 Text("1 / 1", style = TgTextStyles.monoSm)
                 Spacer(Modifier.width(Spacing.x2))
+                val zoomOutDescription = stringResource(R.string.preview_zoom_out)
+                val resetZoomDescription = stringResource(R.string.preview_reset_zoom)
+                val zoomInDescription = stringResource(R.string.preview_zoom_in)
                 TextButton(
                     onClick = {
                         scale = (scale / 1.4f).coerceAtLeast(1f)
@@ -268,7 +271,7 @@ private fun ImmersiveImageViewer(
                     },
                     modifier =
                         Modifier.semantics {
-                            contentDescription = stringResource(R.string.preview_zoom_out)
+                            contentDescription = zoomOutDescription
                         },
                 ) {
                     Text("−", style = MaterialTheme.typography.titleLarge)
@@ -280,7 +283,7 @@ private fun ImmersiveImageViewer(
                     },
                     modifier =
                         Modifier.semantics {
-                            contentDescription = stringResource(R.string.preview_reset_zoom)
+                            contentDescription = resetZoomDescription
                         },
                 ) {
                     Text("1×", style = TgTextStyles.monoSm)
@@ -289,7 +292,7 @@ private fun ImmersiveImageViewer(
                     onClick = { scale = (scale * 1.4f).coerceAtMost(6f) },
                     modifier =
                         Modifier.semantics {
-                            contentDescription = stringResource(R.string.preview_zoom_in)
+                            contentDescription = zoomInDescription
                         },
                 ) {
                     Text("+", style = MaterialTheme.typography.titleLarge)
