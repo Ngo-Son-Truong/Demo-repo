@@ -307,6 +307,7 @@ fun FilesScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FilesTopAppBar(
     state: FilesUiState,
