@@ -80,14 +80,20 @@ fun PlayerScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val player = viewModel.player
-    if (!state.loading && state.error == null && state.isVideo && player != null) {
-        ImmersiveVideoViewer(
-            player = player,
-            fileName = state.node?.name.orEmpty(),
-            sizeBytes = state.node?.sizeBytes ?: 0L,
-            onBack = onBack,
-        )
-        return
+    if (!state.loading) {
+        if (state.error == null) {
+            if (state.isVideo) {
+                if (player != null) {
+                    ImmersiveVideoViewer(
+                        player = player,
+                        fileName = state.node?.name.orEmpty(),
+                        sizeBytes = state.node?.sizeBytes ?: 0L,
+                        onBack = onBack,
+                    )
+                    return
+                }
+            }
+        }
     }
 
     Scaffold(

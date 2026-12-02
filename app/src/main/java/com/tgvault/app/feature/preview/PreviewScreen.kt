@@ -75,9 +75,15 @@ fun PreviewScreen(
 
     val imageContent = state.content as? PreviewContent.Image
     val imageNode = state.node
-    if (imageContent != null && imageNode != null && !state.loading && state.error == null) {
-        ImmersiveImageViewer(imageContent.bitmap, imageNode, onBack)
-        return
+    if (imageContent != null) {
+        if (imageNode != null) {
+            if (!state.loading) {
+                if (state.error == null) {
+                    ImmersiveImageViewer(imageContent.bitmap, imageNode, onBack)
+                    return
+                }
+            }
+        }
     }
 
     Scaffold(
