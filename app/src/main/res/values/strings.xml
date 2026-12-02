@@ -177,6 +177,7 @@
     <string name="tab_trash">Trash</string>
     <string name="trash_title">Trash</string>
     <string name="trash_empty">Trash is empty</string>
+    <string name="trash_empty_message">Files and folders you delete stay here temporarily so you can restore them if needed.</string>
     <string name="trash_restore">Restore</string>
     <string name="trash_delete_forever">Delete forever</string>
     <string name="trash_delete_confirm_title">Delete permanently?</string>

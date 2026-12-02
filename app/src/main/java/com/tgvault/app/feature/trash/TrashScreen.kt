@@ -33,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +52,8 @@ import com.tgvault.app.core.designsystem.Spacing
 import com.tgvault.app.core.designsystem.TgTextStyles
 import com.tgvault.app.core.designsystem.components.EmptyState
 import com.tgvault.app.core.designsystem.components.TgSecondaryButton
+import com.tgvault.app.core.designsystem.liquidBackdrop
+import com.tgvault.app.core.designsystem.liquidGlass
 import com.tgvault.app.core.util.FileUtils
 import com.tgvault.app.domain.model.Node
 import java.text.DateFormat
@@ -67,9 +71,16 @@ fun TrashScreen(viewModel: TrashViewModel = hiltViewModel()) {
     var confirmEmptyAll by remember { mutableStateOf(false) }
 
     Scaffold(
+        modifier = Modifier.fillMaxSize().liquidBackdrop(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.trash_title)) },
+                title = { Text(stringResource(R.string.trash_title), style = MaterialTheme.typography.headlineLarge) },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
                 actions = {
                     TextButton(
                         onClick = { confirmEmptyAll = true },
@@ -87,10 +98,13 @@ fun TrashScreen(viewModel: TrashViewModel = hiltViewModel()) {
         Column(Modifier.fillMaxSize().padding(padding)) {
             TrashBanner()
             if (state.roots.isEmpty() && !state.loading) {
-                EmptyState(
-                    icon = Icons.Rounded.DeleteSweep,
-                    title = stringResource(R.string.trash_empty),
-                )
+                Box(Modifier.weight(1f)) {
+                    EmptyState(
+                        icon = Icons.Rounded.DeleteSweep,
+                        title = stringResource(R.string.trash_empty),
+                        message = stringResource(R.string.trash_empty_message),
+                    )
+                }
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(state.roots, key = { it.id }) { node ->
@@ -160,12 +174,9 @@ fun TrashScreen(viewModel: TrashViewModel = hiltViewModel()) {
 @Composable
 private fun TrashBanner() {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(Spacing.x4),
-        shape = RoundedCornerShape(CARD_CORNER_DP.dp),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
+        modifier = Modifier.fillMaxWidth().padding(Spacing.x4).liquidGlass(RoundedCornerShape(24.dp), elevation = 4.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -194,7 +205,12 @@ private fun TrashRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.x4, vertical = Spacing.x2),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.x4, vertical = Spacing.x1)
+                .liquidGlass(RoundedCornerShape(20.dp), elevation = 2.dp)
+                .padding(horizontal = Spacing.x3, vertical = Spacing.x1),
     ) {
         Box(
             modifier =

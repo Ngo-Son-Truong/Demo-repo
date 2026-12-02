@@ -1,7 +1,6 @@
 package com.tgvault.app.navigation
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,12 +25,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tgvault.app.core.designsystem.Spacing
+import com.tgvault.app.core.designsystem.liquidGlass
 
-/**
- * Bottom dock "liquid glass" (TeleVault redesign): viên thuốc nổi bo tròn full,
- * nền surfaceContainer trong suốt ~85% + viền sáng mảnh (xấp xỉ backdrop-blur của bản web).
- * Tab đang chọn: pill primary mờ quanh icon + nhãn.
- */
+/** Persistent five-tab Liquid Glass dock matching the TeleVault screen designs. */
 @Composable
 fun GlassNavDock(
     currentRoute: String?,
@@ -48,28 +43,22 @@ fun GlassNavDock(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
+            modifier = Modifier.liquidGlass(CircleShape, elevation = 12.dp),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = GLASS_ALPHA),
-            border =
-                BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = GLASS_BORDER_ALPHA),
-                ),
-            shadowElevation = 12.dp,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.01f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f)),
+            shadowElevation = 0.dp,
         ) {
             Row(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.x1, vertical = Spacing.x2),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.x1, vertical = Spacing.x1),
             ) {
-                TopLevelDestination.entries.forEach { dest ->
+                TopLevelDestination.entries.forEach { destination ->
                     DockItem(
-                        destination = dest,
-                        selected = currentRoute == dest.route,
-                        onClick = { onSelect(dest) },
+                        destination = destination,
+                        selected = currentRoute == destination.route,
+                        onClick = { onSelect(destination) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -85,45 +74,26 @@ private fun DockItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val contentColor =
-        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier =
             modifier
                 .clip(CircleShape)
+                .then(if (selected) Modifier.liquidGlass(CircleShape, elevation = 2.dp) else Modifier)
                 .clickable(onClick = onClick)
-                .padding(vertical = Spacing.x1),
+                .padding(horizontal = 2.dp, vertical = Spacing.x1),
     ) {
-        // Indicator pill ôm riêng icon để giữ label đầy đủ, không bị bó theo khung pill.
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-                Modifier
-                    .width(56.dp)
-                    .height(30.dp)
-                    .then(
-                        if (selected) {
-                            Modifier.background(
-                                MaterialTheme.colorScheme.primary.copy(alpha = ACTIVE_PILL_ALPHA),
-                                CircleShape,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    ),
-        ) {
-            Icon(
-                imageVector = destination.icon,
-                contentDescription = stringResource(destination.labelRes),
-                tint = contentColor,
-            )
-        }
+        Icon(
+            imageVector = destination.icon,
+            contentDescription = stringResource(destination.labelRes),
+            tint = tint,
+        )
         Spacer(Modifier.height(2.dp))
         Text(
             stringResource(destination.labelRes),
             style = MaterialTheme.typography.labelSmall,
-            color = contentColor,
+            color = tint,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Clip,
@@ -131,7 +101,3 @@ private fun DockItem(
         )
     }
 }
-
-private const val GLASS_ALPHA = 0.85f
-private const val GLASS_BORDER_ALPHA = 0.35f
-private const val ACTIVE_PILL_ALPHA = 0.20f

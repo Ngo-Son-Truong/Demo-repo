@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -68,6 +69,8 @@ import com.tgvault.app.core.designsystem.Spacing
 import com.tgvault.app.core.designsystem.TgTextStyles
 import com.tgvault.app.core.designsystem.components.TgPrimaryButton
 import com.tgvault.app.core.designsystem.components.TgSecondaryButton
+import com.tgvault.app.core.designsystem.liquidBackdrop
+import com.tgvault.app.core.designsystem.liquidGlass
 import com.tgvault.app.domain.model.DriveConfig
 import com.tgvault.app.feature.settings.SettingsViewModel.BackupMessage
 
@@ -87,13 +90,14 @@ fun SettingsScreen(
     val config by viewModel.config.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize().liquidBackdrop().nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = Color.Transparent,
         topBar = {
             LargeTopAppBar(
                 title = {
                     // Header theo thiết kế Stitch: "Cài đặt" + phiên bản mono nhỏ
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.tab_settings))
+                        Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineLarge)
                         Spacer(Modifier.width(Spacing.x2))
                         Text(
                             "v" + BuildConfig.VERSION_NAME,
@@ -103,6 +107,11 @@ fun SettingsScreen(
                     }
                 },
                 scrollBehavior = scrollBehavior,
+                colors =
+                    TopAppBarDefaults.largeTopAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
             )
         },
     ) { padding ->
@@ -113,7 +122,7 @@ fun SettingsScreen(
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
                     .padding(Spacing.x4),
-            verticalArrangement = Arrangement.spacedBy(Spacing.x4),
+            verticalArrangement = Arrangement.spacedBy(Spacing.x6),
         ) {
             // Redesign Stitch: nhóm theo section có icon; Bảo mật gộp E2E + Khoá app
             SettingsCard(Icons.Rounded.Lock, R.string.set_security) {
@@ -147,12 +156,9 @@ private fun SettingsCard(
     content: @Composable () -> Unit,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(SETTINGS_CARD_CORNER_DP.dp),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
+        modifier = Modifier.fillMaxWidth().liquidGlass(RoundedCornerShape(24.dp), elevation = 5.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Column(Modifier.padding(Spacing.x4)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

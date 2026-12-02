@@ -38,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +58,8 @@ import com.tgvault.app.R
 import com.tgvault.app.core.designsystem.Spacing
 import com.tgvault.app.core.designsystem.TgTextStyles
 import com.tgvault.app.core.designsystem.components.EmptyState
+import com.tgvault.app.core.designsystem.liquidBackdrop
+import com.tgvault.app.core.designsystem.liquidGlass
 import com.tgvault.app.core.util.FileUtils
 import com.tgvault.app.domain.model.TransferDirection
 import com.tgvault.app.domain.model.TransferState
@@ -73,9 +77,18 @@ fun TransfersScreen(viewModel: TransfersViewModel = hiltViewModel()) {
     val activeFilter = TransferFilter.valueOf(filter)
 
     Scaffold(
+        modifier = Modifier.fillMaxSize().liquidBackdrop(),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.tab_transfers)) },
+                title = {
+                    Text(stringResource(R.string.tab_transfers), style = MaterialTheme.typography.headlineLarge)
+                },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
                 actions = {
                     TextButton(
                         onClick = { viewModel.clearFinished() },
@@ -131,7 +144,9 @@ private fun FilterTabs(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.x4, vertical = Spacing.x1),
+                .padding(horizontal = Spacing.x4, vertical = Spacing.x1)
+                .liquidGlass(CircleShape, elevation = 2.dp)
+                .padding(Spacing.x1),
     ) {
         FilterTab(pluralStringResource(R.plurals.tr_filter_all, allCount, allCount), selected == TransferFilter.ALL) {
             onSelect(TransferFilter.ALL)
@@ -155,25 +170,14 @@ private fun FilterTab(
         modifier =
             Modifier
                 .clip(CircleShape)
-                .background(
-                    if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                )
+                .then(if (selected) Modifier.liquidGlass(CircleShape, elevation = 2.dp) else Modifier)
                 .clickable(onClick = onClick)
                 .padding(horizontal = Spacing.x3, vertical = Spacing.x1 + 2.dp),
     ) {
         Text(
             label,
             style = MaterialTheme.typography.labelLarge,
-            color =
-                if (selected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -261,12 +265,13 @@ private fun TransferRow(
             0f
         }
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.x4),
-        shape = RoundedCornerShape(CARD_CORNER_DP.dp),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.x4)
+                .liquidGlass(RoundedCornerShape(24.dp), elevation = 4.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

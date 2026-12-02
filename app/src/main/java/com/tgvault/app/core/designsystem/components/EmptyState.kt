@@ -1,6 +1,5 @@
 package com.tgvault.app.core.designsystem.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tgvault.app.core.designsystem.Spacing
+import com.tgvault.app.core.designsystem.liquidGlass
 
 /**
  * Trạng thái trống chuẩn (SPEC §15.3: mọi màn hình cần empty state có hành động).
@@ -46,19 +46,19 @@ fun EmptyState(
         Box(
             modifier =
                 Modifier
-                    .size(112.dp)
-                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                    .size(80.dp)
+                    .liquidGlass(CircleShape, elevation = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(34.dp),
+                tint = MaterialTheme.colorScheme.primary,
             )
         }
         Spacer(modifier = Modifier.height(Spacing.x6))
-        Text(text = title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(text = title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         if (message != null) {
             Spacer(modifier = Modifier.height(Spacing.x2))
             Text(

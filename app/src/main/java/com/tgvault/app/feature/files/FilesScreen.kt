@@ -51,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -59,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -86,6 +89,8 @@ import com.tgvault.app.core.designsystem.Spacing
 import com.tgvault.app.core.designsystem.TgTextStyles
 import com.tgvault.app.core.designsystem.components.EmptyState
 import com.tgvault.app.core.designsystem.components.TgTextField
+import com.tgvault.app.core.designsystem.liquidBackdrop
+import com.tgvault.app.core.designsystem.liquidGlass
 import com.tgvault.app.core.thumb.ThumbnailCache
 import com.tgvault.app.core.util.FileUtils
 import com.tgvault.app.domain.model.FolderStat
@@ -140,8 +145,9 @@ fun FilesScreen(
         viewModel.download(node)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().liquidBackdrop()) {
         Scaffold(
+            containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
                     title = {
@@ -155,17 +161,18 @@ fun FilesScreen(
                         } else {
                             // Header theo thiết kế Stitch: tiêu đề + chip E2E khi bật mã hoá
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(R.string.tab_files))
+                                Text(stringResource(R.string.tab_files), style = MaterialTheme.typography.headlineLarge)
                                 if (state.encryptionEnabled) {
                                     Spacer(Modifier.width(Spacing.x2))
                                     Surface(
+                                        modifier = Modifier.liquidGlass(RoundedCornerShape(999.dp), elevation = 1.dp),
                                         shape = RoundedCornerShape(999.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        color = Color.Transparent,
                                     ) {
                                         Text(
                                             stringResource(R.string.dash_e2e_badge),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.padding(horizontal = Spacing.x2, vertical = 2.dp),
                                         )
                                     }
@@ -191,6 +198,11 @@ fun FilesScreen(
                                 }
                         }
                     },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            scrolledContainerColor = Color.Transparent,
+                        ),
                     actions = {
                         if (!state.searching) {
                             IconButton(onClick = { viewModel.onQueryChange(" ") }) {
@@ -284,8 +296,9 @@ fun FilesScreen(
             Surface(
                 onClick = { showCreateFolder = true },
                 shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 6.dp,
+                color = Color.Transparent,
+                modifier = Modifier.liquidGlass(RoundedCornerShape(999.dp), elevation = 6.dp),
+                shadowElevation = 0.dp,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -309,8 +322,9 @@ fun FilesScreen(
             Surface(
                 onClick = { pickLauncher.launch(arrayOf("*/*")) },
                 shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.primary,
-                shadowElevation = 6.dp,
+                color = Color.Transparent,
+                modifier = Modifier.liquidGlass(RoundedCornerShape(999.dp), elevation = 6.dp),
+                shadowElevation = 0.dp,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -319,14 +333,14 @@ fun FilesScreen(
                     Icon(
                         Icons.Rounded.UploadFile,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(Spacing.x2))
                     Text(
                         stringResource(R.string.files_upload),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -558,11 +572,15 @@ private fun NodeRow(
                 }
             }
         },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier =
-            Modifier.combinedClickable(
-                onClick = onClick,
-                onLongClick = { menuOpen = true },
-            ),
+            Modifier
+                .padding(horizontal = Spacing.x4, vertical = Spacing.x1)
+                .liquidGlass(RoundedCornerShape(20.dp), elevation = 3.dp)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { menuOpen = true },
+                ),
     )
 }
 
