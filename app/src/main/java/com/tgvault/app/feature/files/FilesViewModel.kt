@@ -18,7 +18,6 @@ import com.tgvault.app.domain.model.TransferState
 import com.tgvault.app.domain.repository.NodeRepository
 import com.tgvault.app.domain.repository.TransferRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,12 +30,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import javax.inject.Inject
 
 enum class FilesCategory(val labelRes: Int) {
     IMAGE(R.string.dash_cat_images),
     VIDEO(R.string.dash_cat_videos),
     DOC(R.string.dash_cat_docs),
-    OTHER(R.string.dash_cat_other);
+    OTHER(R.string.dash_cat_other),
+    ;
 
     fun matches(node: Node): Boolean {
         if (node.isFolder) return false
