@@ -31,6 +31,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,30 +64,33 @@ fun DashboardScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.x4),
-    ) {
-        Spacer(Modifier.height(Spacing.x4))
-        DashboardHeader(encryptionEnabled = state.encryptionEnabled, onUpload = onOpenFiles)
-        Spacer(Modifier.height(Spacing.x4))
-        StorageHeroCard(state)
-        Spacer(Modifier.height(Spacing.x6))
-        SectionLabelRow(
-            label = stringResource(R.string.dash_categories),
-            actionLabel = stringResource(R.string.dash_see_all),
-            onAction = onOpenFiles,
-        )
-        Spacer(Modifier.height(Spacing.x2))
-        CategoryGrid(state.categories, onOpenFiles)
-        Spacer(Modifier.height(Spacing.x6))
-        SectionLabelRow(label = stringResource(R.string.dash_recent_activity))
-        Spacer(Modifier.height(Spacing.x2))
-        RecentActivityRow(state, onOpenTransfers)
-        Spacer(Modifier.height(Spacing.x8))
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.x4),
+        ) {
+            Spacer(Modifier.height(Spacing.x4))
+            DashboardHeader(encryptionEnabled = state.encryptionEnabled, onUpload = onOpenFiles)
+            Spacer(Modifier.height(Spacing.x4))
+            StorageHeroCard(state)
+            Spacer(Modifier.height(Spacing.x6))
+            SectionLabelRow(
+                label = stringResource(R.string.dash_categories),
+                actionLabel = stringResource(R.string.dash_see_all),
+                onAction = onOpenFiles,
+            )
+            Spacer(Modifier.height(Spacing.x2))
+            CategoryGrid(state.categories, onOpenFiles)
+            Spacer(Modifier.height(Spacing.x6))
+            SectionLabelRow(label = stringResource(R.string.dash_recent_activity))
+            Spacer(Modifier.height(Spacing.x2))
+            RecentActivityRow(state, onOpenTransfers)
+                Spacer(Modifier.height(Spacing.x8))
+        }
     }
 }
 

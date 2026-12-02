@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tgvault.app.core.designsystem.Spacing
 
@@ -55,7 +60,10 @@ fun GlassNavDock(
             Row(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = Spacing.x2, vertical = Spacing.x1),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.x1, vertical = Spacing.x2),
             ) {
                 TopLevelDestination.entries.forEach { dest ->
                     DockItem(
@@ -77,43 +85,49 @@ private fun DockItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val contentColor =
+        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier =
             modifier
                 .clip(CircleShape)
                 .clickable(onClick = onClick)
-                .then(
-                    if (selected) {
-                        Modifier.background(
-                            MaterialTheme.colorScheme.primary.copy(alpha = ACTIVE_PILL_ALPHA),
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .padding(horizontal = Spacing.x2, vertical = Spacing.x2),
+                .padding(vertical = Spacing.x1),
     ) {
-        Icon(
-            imageVector = destination.icon,
-            contentDescription = stringResource(destination.labelRes),
-            tint =
-                if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-        )
+        // Indicator pill ôm riêng icon để giữ label đầy đủ, không bị bó theo khung pill.
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .width(56.dp)
+                    .height(30.dp)
+                    .then(
+                        if (selected) {
+                            Modifier.background(
+                                MaterialTheme.colorScheme.primary.copy(alpha = ACTIVE_PILL_ALPHA),
+                                CircleShape,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
+        ) {
+            Icon(
+                imageVector = destination.icon,
+                contentDescription = stringResource(destination.labelRes),
+                tint = contentColor,
+            )
+        }
+        Spacer(Modifier.height(2.dp))
         Text(
             stringResource(destination.labelRes),
             style = MaterialTheme.typography.labelSmall,
-            color =
-                if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+            color = contentColor,
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip,
+            textAlign = TextAlign.Center,
         )
     }
 }
