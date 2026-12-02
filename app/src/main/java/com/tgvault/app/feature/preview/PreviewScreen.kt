@@ -266,9 +266,10 @@ private fun ImmersiveImageViewer(
                         scale = (scale / 1.4f).coerceAtLeast(1f)
                         if (scale == 1f) offset = Offset.Zero
                     },
-                    modifier = Modifier.semantics {
-                        contentDescription = stringResource(R.string.preview_zoom_out)
-                    },
+                    modifier =
+                        Modifier.semantics {
+                            contentDescription = stringResource(R.string.preview_zoom_out)
+                        },
                 ) {
                     Text("−", style = MaterialTheme.typography.titleLarge)
                 }
@@ -277,17 +278,19 @@ private fun ImmersiveImageViewer(
                         scale = 1f
                         offset = Offset.Zero
                     },
-                    modifier = Modifier.semantics {
-                        contentDescription = stringResource(R.string.preview_reset_zoom)
-                    },
+                    modifier =
+                        Modifier.semantics {
+                            contentDescription = stringResource(R.string.preview_reset_zoom)
+                        },
                 ) {
                     Text("1×", style = TgTextStyles.monoSm)
                 }
                 TextButton(
                     onClick = { scale = (scale * 1.4f).coerceAtMost(6f) },
-                    modifier = Modifier.semantics {
-                        contentDescription = stringResource(R.string.preview_zoom_in)
-                    },
+                    modifier =
+                        Modifier.semantics {
+                            contentDescription = stringResource(R.string.preview_zoom_in)
+                        },
                 ) {
                     Text("+", style = MaterialTheme.typography.titleLarge)
                 }
