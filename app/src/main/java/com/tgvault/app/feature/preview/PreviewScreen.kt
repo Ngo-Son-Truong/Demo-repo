@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -257,22 +259,24 @@ private fun ImmersiveImageViewer(
                 Spacer(Modifier.width(Spacing.x2))
                 Text("1 / 1", style = TgTextStyles.monoSm)
                 Spacer(Modifier.width(Spacing.x2))
-                IconButton(
+                TextButton(
                     onClick = {
                         scale = (scale / 1.4f).coerceAtLeast(1f)
                         if (scale == 1f) offset = Offset.Zero
                     },
                 ) {
-                    Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.preview_zoom_out))
+                    Text("−", style = MaterialTheme.typography.titleLarge)
                 }
-                IconButton(onClick = {
-                    scale = 1f
-                    offset = Offset.Zero
-                }) {
-                    Icon(Icons.Rounded.RestartAlt, contentDescription = stringResource(R.string.preview_reset_zoom))
+                TextButton(
+                    onClick = {
+                        scale = 1f
+                        offset = Offset.Zero
+                    },
+                ) {
+                    Text("1×", style = TgTextStyles.monoSm)
                 }
-                IconButton(onClick = { scale = (scale * 1.4f).coerceAtMost(6f) }) {
-                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.preview_zoom_in))
+                TextButton(onClick = { scale = (scale * 1.4f).coerceAtMost(6f) }) {
+                    Text("+", style = MaterialTheme.typography.titleLarge)
                 }
             }
         }
