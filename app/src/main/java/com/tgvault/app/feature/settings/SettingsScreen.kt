@@ -185,7 +185,6 @@ private fun SettingsCard(
     }
 }
 
-private const val SETTINGS_CARD_CORNER_DP = 20
 private const val SETTINGS_ICON_BADGE_DP = 36
 private const val SETTINGS_ICON_DP = 20
 

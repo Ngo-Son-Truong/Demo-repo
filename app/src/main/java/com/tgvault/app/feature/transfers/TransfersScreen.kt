@@ -435,4 +435,3 @@ private fun stateColor(state: TransferState) =
     }
 
 private const val BADGE_SIZE_DP = 44
-private const val CARD_CORNER_DP = 16
