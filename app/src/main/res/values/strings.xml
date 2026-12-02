@@ -70,7 +70,6 @@
     <string name="action_ok">OK</string>
     <string name="action_cancel">Cancel</string>
     <string name="files_root">Root</string>
-    <string name="files_folder">Folder</string>
     <string name="files_uploading">Uploading…</string>
     <string name="files_upload">Upload</string>
     <string name="files_new_folder">New folder</string>
@@ -132,7 +131,6 @@
     <string name="lock_biometric_title">Unlock TgVault</string>
     <string name="lock_biometric_cancel">Use PIN</string>
     <string name="set_applock">App lock</string>
-    <string name="set_applock_sub">Require PIN or biometrics after the app is in background</string>
     <string name="set_applock_pin_title">Set PIN (4–8 digits)</string>
     <string name="set_applock_pin_confirm">Re-enter PIN</string>
     <string name="set_applock_pin_mismatch">PINs don’t match</string>
@@ -216,7 +214,6 @@
 
     <!-- Redesign UX/UI: nhóm truyền tải + FAB speed-dial -->
     <string name="tr_percent">%1$d%%</string>
-    <string name="files_add">Add</string>
 
     <!-- TeleVault redesign (Stitch 2026-12) -->
     <string name="tab_dashboard">Dashboard</string>
@@ -230,12 +227,18 @@
     <string name="dash_cat_videos">Videos</string>
     <string name="dash_cat_docs">Documents</string>
     <string name="dash_cat_other">Other files</string>
-    <string name="dash_files_count">%1$d files</string>
+    <plurals name="dash_files_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
     <string name="dash_no_files_yet">No files yet — upload something!</string>
     <string name="dash_recent_activity">Recent activity</string>
     <string name="dash_uploaded_today">Uploaded today</string>
     <string name="dash_uploaded_today_sub">%1$d items · %2$s</string>
-    <string name="tr_filter_all">All (%1$d)</string>
+    <plurals name="tr_filter_all">
+        <item quantity="one">All (%1$d)</item>
+        <item quantity="other">All (%1$d)</item>
+    </plurals>
     <string name="tr_filter_active">Active</string>
     <string name="tr_filter_done">Done</string>
     <string name="tr_clear_history">Clear history</string>
@@ -245,10 +248,9 @@
     <string name="trash_clear_confirm_body">All items in trash will be permanently deleted from Telegram. This cannot be undone.</string>
     <string name="files_folders_header">Folders (%1$d)</string>
     <string name="files_files_header">Files (%1$d)</string>
-    <string name="files_folder_sub">%1$d items</string>
-    <string name="set_encryption_title">End-to-end encryption</string>
-    <string name="set_applock_title">App lock</string>
-    <string name="set_applock_toggle">Require PIN on open</string>
+    <plurals name="files_folder_sub">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="set_applock_toggle_sub">Protects the app when opened or after idle timeout</string>
-    <string name="set_mtproto_title">MTProto video acceleration</string>
 </resources>

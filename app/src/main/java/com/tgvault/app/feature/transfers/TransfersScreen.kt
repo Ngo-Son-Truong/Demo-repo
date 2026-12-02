@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -132,7 +133,7 @@ private fun FilterTabs(
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.x4, vertical = Spacing.x1),
     ) {
-        FilterTab(stringResource(R.string.tr_filter_all, allCount), selected == TransferFilter.ALL) {
+        FilterTab(pluralStringResource(R.plurals.tr_filter_all, allCount, allCount), selected == TransferFilter.ALL) {
             onSelect(TransferFilter.ALL)
         }
         FilterTab(stringResource(R.string.tr_filter_active) + " ($activeCount)", selected == TransferFilter.ACTIVE) {

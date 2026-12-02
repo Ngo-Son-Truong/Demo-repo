@@ -70,7 +70,6 @@
     <string name="action_ok">OK</string>
     <string name="action_cancel">Huỷ</string>
     <string name="files_root">Gốc</string>
-    <string name="files_folder">Thư mục</string>
     <string name="files_uploading">Đang tải lên…</string>
     <string name="files_upload">Tải lên</string>
     <string name="files_new_folder">Thư mục mới</string>
@@ -132,7 +131,6 @@
     <string name="lock_biometric_title">Mở khoá TgVault</string>
     <string name="lock_biometric_cancel">Dùng PIN</string>
     <string name="set_applock">Khoá app</string>
-    <string name="set_applock_sub">Yêu cầu PIN hoặc sinh trắc học sau khi app vào nền</string>
     <string name="set_applock_pin_title">Đặt PIN (4–8 chữ số)</string>
     <string name="set_applock_pin_confirm">Nhập lại PIN</string>
     <string name="set_applock_pin_mismatch">PIN nhập lại không khớp</string>
@@ -216,7 +214,6 @@
 
     <!-- Redesign UX/UI: nhóm truyền tải + FAB speed-dial -->
     <string name="tr_percent">%1$d%%</string>
-    <string name="files_add">Thêm</string>
 
     <!-- TeleVault redesign (Stitch 2026-12) -->
     <string name="tab_dashboard">Tổng quan</string>
@@ -230,12 +227,16 @@
     <string name="dash_cat_videos">Video</string>
     <string name="dash_cat_docs">Tài liệu</string>
     <string name="dash_cat_other">Tệp khác</string>
-    <string name="dash_files_count">%1$d tệp</string>
+    <plurals name="dash_files_count">
+        <item quantity="other">%1$d tệp</item>
+    </plurals>
     <string name="dash_no_files_yet">Chưa có tệp nào — hãy tải lên!</string>
     <string name="dash_recent_activity">Hoạt động gần đây</string>
     <string name="dash_uploaded_today">Đã tải lên hôm nay</string>
     <string name="dash_uploaded_today_sub">%1$d mục · %2$s</string>
-    <string name="tr_filter_all">Tất cả (%1$d)</string>
+    <plurals name="tr_filter_all">
+        <item quantity="other">Tất cả (%1$d)</item>
+    </plurals>
     <string name="tr_filter_active">Đang tải</string>
     <string name="tr_filter_done">Hoàn tất</string>
     <string name="tr_clear_history">Xoá lịch sử</string>
@@ -245,10 +246,8 @@
     <string name="trash_clear_confirm_body">Mọi mục trong thùng rác sẽ bị xoá vĩnh viễn khỏi Telegram. Không thể hoàn tác.</string>
     <string name="files_folders_header">Thư mục (%1$d)</string>
     <string name="files_files_header">Tệp (%1$d)</string>
-    <string name="files_folder_sub">%1$d mục</string>
-    <string name="set_encryption_title">Mã hoá đầu-cuối</string>
-    <string name="set_applock_title">Khoá app</string>
-    <string name="set_applock_toggle">Yêu cầu PIN khi mở</string>
+    <plurals name="files_folder_sub">
+        <item quantity="other">%1$d mục</item>
+    </plurals>
     <string name="set_applock_toggle_sub">Bảo vệ ứng dụng khi mở lại hoặc sau thời gian chờ</string>
-    <string name="set_mtproto_title">Tăng tốc video MTProto</string>
 </resources>

@@ -71,6 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -481,13 +482,10 @@ private fun NodeRow(
                 }
                 if (node.isFolder) {
                     // "18 mục · 4,2 GB" (mono) — thay nhãn "Thư mục" đơn lẻ
+                    val childCount = folderStat?.childCount?.toInt() ?: 0
                     Text(
-                        if (folderStat != null) {
-                            stringResource(R.string.files_folder_sub, folderStat.childCount) +
-                                " · " + FileUtils.formatBytes(folderStat.totalBytes)
-                        } else {
-                            stringResource(R.string.files_folder_sub, 0)
-                        },
+                        pluralStringResource(R.plurals.files_folder_sub, childCount, childCount) +
+                            if (folderStat != null) " · " + FileUtils.formatBytes(folderStat.totalBytes) else "",
                         style = TgTextStyles.monoSm,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
