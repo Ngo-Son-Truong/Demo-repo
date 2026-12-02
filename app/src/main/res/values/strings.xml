@@ -234,7 +234,10 @@
     <string name="dash_no_files_yet">No files yet — upload something!</string>
     <string name="dash_recent_activity">Recent activity</string>
     <string name="dash_uploaded_today">Uploaded today</string>
-    <string name="dash_uploaded_today_sub">%1$d items · %2$s</string>
+    <plurals name="dash_uploaded_today_sub">
+        <item quantity="one">%1$d item · %2$s</item>
+        <item quantity="other">%1$d items · %2$s</item>
+    </plurals>
     <plurals name="tr_filter_all">
         <item quantity="one">All (%1$d)</item>
         <item quantity="other">All (%1$d)</item>

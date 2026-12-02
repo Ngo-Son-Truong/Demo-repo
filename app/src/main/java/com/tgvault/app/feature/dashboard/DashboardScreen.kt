@@ -349,8 +349,9 @@ private fun RecentActivityRow(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    stringResource(
-                        R.string.dash_uploaded_today_sub,
+                    pluralStringResource(
+                        R.plurals.dash_uploaded_today_sub,
+                        state.todayUploadCount,
                         state.todayUploadCount,
                         FileUtils.formatBytes(state.todayUploadBytes),
                     ),

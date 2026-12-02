@@ -233,7 +233,9 @@
     <string name="dash_no_files_yet">Chưa có tệp nào — hãy tải lên!</string>
     <string name="dash_recent_activity">Hoạt động gần đây</string>
     <string name="dash_uploaded_today">Đã tải lên hôm nay</string>
-    <string name="dash_uploaded_today_sub">%1$d mục · %2$s</string>
+    <plurals name="dash_uploaded_today_sub">
+        <item quantity="other">%1$d mục · %2$s</item>
+    </plurals>
     <plurals name="tr_filter_all">
         <item quantity="other">Tất cả (%1$d)</item>
     </plurals>
