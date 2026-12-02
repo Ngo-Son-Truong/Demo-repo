@@ -22,7 +22,7 @@ Tài liệu gốc của dự án:
 
 ### 1. Cài đặt
 
-Tải APK từ [GitHub Releases](https://github.com/Ngo-Son-Truong/Demo-repo/releases) và cài đặt
+Tải APK từ [GitHub Releases](https://github.com/Ngo-Son-Truong/TgVault/releases) và cài đặt
 (Android sẽ hỏi "cho phép cài từ nguồn này" lần đầu). App có **cập nhật trong app**: khi có bản mới,
 TgVault hiện dialog và tự tải/cài — không cần quay lại đây.
 

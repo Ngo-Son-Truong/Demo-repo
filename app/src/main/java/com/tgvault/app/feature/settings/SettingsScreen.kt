@@ -964,4 +964,4 @@ private fun AboutSection() {
     }
 }
 
-private const val ABOUT_SOURCE_URL = "https://github.com/Ngo-Son-Truong/Demo-repo"
+private const val ABOUT_SOURCE_URL = "https://github.com/Ngo-Son-Truong/TgVault"

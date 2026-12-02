@@ -180,7 +180,7 @@ class UpdateChecker
 
         companion object {
             const val DEFAULT_RELEASES_BASE_URL =
-                "https://api.github.com/repos/Ngo-Son-Truong/Demo-repo"
+                "https://api.github.com/repos/Ngo-Son-Truong/TgVault"
 
             /** Beta nhìn 10 release gần nhất để bỏ qua các release không có APK. */
             private const val BETA_LIST_LIMIT = 10
