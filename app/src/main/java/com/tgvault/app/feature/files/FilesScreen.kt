@@ -148,74 +148,7 @@ fun FilesScreen(
     Box(modifier = Modifier.fillMaxSize().liquidBackdrop()) {
         Scaffold(
             containerColor = Color.Transparent,
-            topBar = {
-                TopAppBar(
-                    title = {
-                        if (state.searching) {
-                            TgTextField(
-                                value = state.query,
-                                onValueChange = viewModel::onQueryChange,
-                                label = stringResource(R.string.files_search_hint),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        } else {
-                            // Header theo thiết kế Stitch: tiêu đề + chip E2E khi bật mã hoá
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    stringResource(state.categoryFilter?.labelRes ?: R.string.tab_files),
-                                    style = MaterialTheme.typography.headlineLarge,
-                                )
-                                if (state.encryptionEnabled) {
-                                    Spacer(Modifier.width(Spacing.x2))
-                                    Surface(
-                                        modifier = Modifier.liquidGlass(RoundedCornerShape(999.dp), elevation = 1.dp),
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = Color.Transparent,
-                                    ) {
-                                        Text(
-                                            stringResource(R.string.dash_e2e_badge),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(horizontal = Spacing.x2, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        when {
-                            state.searching ->
-                                IconButton(onClick = { viewModel.onQueryChange("") }) {
-                                    Icon(
-                                        Icons.Rounded.Close,
-                                        contentDescription = stringResource(R.string.desc_clear_search),
-                                    )
-                                }
-                            state.categoryFilter != null || state.breadcrumbs.isNotEmpty() ->
-                                IconButton(onClick = { viewModel.navigateUp() }) {
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = stringResource(R.string.action_back),
-                                    )
-                                }
-                        }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            scrolledContainerColor = Color.Transparent,
-                        ),
-                    actions = {
-                        if (!state.searching) {
-                            IconButton(onClick = { viewModel.onQueryChange(" ") }) {
-                                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.desc_search))
-                            }
-                            SortMenu(state.sort.field, state.sort.ascending, viewModel::setSort)
-                        }
-                    },
-                )
-            },
+            topBar = { FilesTopAppBar(state, viewModel) },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -372,6 +305,78 @@ fun FilesScreen(
             },
         )
     }
+}
+
+@Composable
+private fun FilesTopAppBar(
+    state: FilesUiState,
+    viewModel: FilesViewModel,
+) {
+    TopAppBar(
+        title = {
+            if (state.searching) {
+                TgTextField(
+                    value = state.query,
+                    onValueChange = viewModel::onQueryChange,
+                    label = stringResource(R.string.files_search_hint),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(state.categoryFilter?.labelRes ?: R.string.tab_files),
+                        style = MaterialTheme.typography.headlineLarge,
+                    )
+                    if (state.encryptionEnabled) {
+                        Spacer(Modifier.width(Spacing.x2))
+                        Surface(
+                            modifier = Modifier.liquidGlass(RoundedCornerShape(999.dp), elevation = 1.dp),
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.Transparent,
+                        ) {
+                            Text(
+                                stringResource(R.string.dash_e2e_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = Spacing.x2, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        navigationIcon = {
+            when {
+                state.searching ->
+                    IconButton(onClick = { viewModel.onQueryChange("") }) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.desc_clear_search),
+                        )
+                    }
+                state.categoryFilter != null || state.breadcrumbs.isNotEmpty() ->
+                    IconButton(onClick = { viewModel.navigateUp() }) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
+                    }
+            }
+        },
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
+            ),
+        actions = {
+            if (!state.searching) {
+                IconButton(onClick = { viewModel.onQueryChange(" ") }) {
+                    Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.desc_search))
+                }
+                SortMenu(state.sort.field, state.sort.ascending, viewModel::setSort)
+            }
+        },
+    )
 }
 
 @Composable
