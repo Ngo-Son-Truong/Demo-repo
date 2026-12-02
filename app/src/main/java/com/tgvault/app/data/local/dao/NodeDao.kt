@@ -35,6 +35,10 @@ interface NodeDao {
     @RawQuery(observedEntities = [NodeEntity::class])
     fun observeChildrenSorted(query: SupportSQLiteQuery): Flow<List<NodeEntity>>
 
+    /** Toàn bộ tệp ở mọi thư mục, bỏ qua mục trong thùng rác. */
+    @RawQuery(observedEntities = [NodeEntity::class])
+    fun observeAllFilesSorted(query: SupportSQLiteQuery): Flow<List<NodeEntity>>
+
     @Query("SELECT nameNormalized FROM nodes WHERE parentId IS :parentId AND trashedAt IS NULL")
     suspend fun childNamesNormalized(parentId: String?): List<String>
 

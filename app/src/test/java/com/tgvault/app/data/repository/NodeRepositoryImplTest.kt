@@ -6,9 +6,12 @@ import com.tgvault.app.core.common.SystemTimeProvider
 import com.tgvault.app.data.local.TgVaultDatabase
 import com.tgvault.app.data.remote.GatewayHolder
 import com.tgvault.app.domain.model.DriveConfig
+import com.tgvault.app.domain.model.NodeSort
+import com.tgvault.app.domain.model.NodeSortField
 import com.tgvault.app.domain.repository.ConfigRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -102,6 +105,21 @@ class NodeRepositoryImplTest {
     fun tearDown() {
         db.close()
     }
+
+    @Test
+    fun `observeAllFiles trả tệp ở mọi cấp và bỏ qua mục đã xoá`() =
+        runTest {
+            val folder = repo.createFolder(null, "Nested")
+            repo.createPendingUpload(folder.id, "image.png", "image/png", 12L, null, null)
+            repo.createPendingUpload(null, "video.mp4", "video/mp4", 24L, null, null)
+            val trashed = repo.createPendingUpload(null, "deleted.jpg", "image/jpeg", 8L, null, null).first
+            repo.trashNodes(listOf(trashed.id))
+
+            val files = repo.observeAllFiles(NodeSort(NodeSortField.NAME, ascending = true)).first()
+
+            assertEquals(listOf("image.png", "video.mp4"), files.map { it.name })
+            assertEquals(listOf(folder.id, null), files.map { it.parentId })
+        }
 
     @Test
     fun `createFolder sinh tên duy nhất khi trùng`() =

@@ -14,6 +14,9 @@ interface NodeRepository {
         sort: NodeSort,
     ): Flow<List<Node>>
 
+    /** All non-trashed files across the complete folder tree, sorted for dashboard category views. */
+    fun observeAllFiles(sort: NodeSort): Flow<List<Node>>
+
     fun observeNode(id: String): Flow<Node?>
 
     suspend fun getNode(id: String): Node?

@@ -3,8 +3,10 @@ package com.tgvault.app.feature.files
 import android.net.Uri
 import android.os.Environment
 import android.provider.OpenableColumns
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tgvault.app.R
 import com.tgvault.app.core.common.NameNormalizer
 import com.tgvault.app.core.util.FileUtils
 import com.tgvault.app.data.transfer.TransferScheduler
@@ -16,6 +18,7 @@ import com.tgvault.app.domain.model.TransferState
 import com.tgvault.app.domain.repository.NodeRepository
 import com.tgvault.app.domain.repository.TransferRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,10 +31,51 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import javax.inject.Inject
+
+enum class FilesCategory(val labelRes: Int) {
+    IMAGE(R.string.dash_cat_images),
+    VIDEO(R.string.dash_cat_videos),
+    DOC(R.string.dash_cat_docs),
+    OTHER(R.string.dash_cat_other);
+
+    fun matches(node: Node): Boolean {
+        if (node.isFolder) return false
+        return when (this) {
+            IMAGE -> FileUtils.mimeKind(node.mimeType) == FileUtils.MimeKind.IMAGE
+            VIDEO -> FileUtils.mimeKind(node.mimeType) in setOf(FileUtils.MimeKind.VIDEO, FileUtils.MimeKind.AUDIO)
+            DOC -> FileUtils.mimeKind(node.mimeType) in DOCUMENT_KINDS
+            OTHER -> FileUtils.mimeKind(node.mimeType) !in CATEGORIZED_KINDS
+        }
+    }
+
+    companion object {
+        private val DOCUMENT_KINDS =
+            setOf(
+                FileUtils.MimeKind.PDF,
+                FileUtils.MimeKind.DOC,
+                FileUtils.MimeKind.SHEET,
+                FileUtils.MimeKind.SLIDE,
+                FileUtils.MimeKind.TEXT,
+            )
+        private val CATEGORIZED_KINDS =
+            setOf(
+                FileUtils.MimeKind.IMAGE,
+                FileUtils.MimeKind.VIDEO,
+                FileUtils.MimeKind.AUDIO,
+                FileUtils.MimeKind.PDF,
+                FileUtils.MimeKind.DOC,
+                FileUtils.MimeKind.SHEET,
+                FileUtils.MimeKind.SLIDE,
+                FileUtils.MimeKind.TEXT,
+            )
+
+        fun fromRoute(value: String?): FilesCategory? = entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+    }
+}
 
 data class FilesUiState(
     val parentId: String? = null,
+    val categoryFilter: FilesCategory? = null,
     /** Mã hoá E2E đang bật — hiển thị chip E2E trên header. */
     val encryptionEnabled: Boolean = false,
     val breadcrumbs: List<Node> = emptyList(),
@@ -55,8 +99,10 @@ class FilesViewModel
         private val transferRepository: TransferRepository,
         private val transferScheduler: TransferScheduler,
         configRepository: com.tgvault.app.domain.repository.ConfigRepository,
+        private val savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
-        private val _uiState = MutableStateFlow(FilesUiState())
+        private val initialState = FilesUiState(categoryFilter = FilesCategory.fromRoute(savedStateHandle["category"]))
+        private val _uiState = MutableStateFlow(initialState)
 
         /** StateFlow nguồn (breadcrumbs lồng vòng lặp DB) — uiState public là bản giàu node. */
         private val core = _uiState.asStateFlow()
@@ -65,10 +111,11 @@ class FilesViewModel
             combine(
                 core,
                 core.flatMapLatest { s ->
-                    if (s.searching && s.query.isNotBlank()) {
-                        nodeRepository.searchByName(NameNormalizer.normalize(s.query))
-                    } else {
-                        nodeRepository.observeChildren(s.parentId, s.sort)
+                    when {
+                        s.searching && s.query.isNotBlank() ->
+                            nodeRepository.searchByName(NameNormalizer.normalize(s.query))
+                        s.categoryFilter != null -> nodeRepository.observeAllFiles(s.sort)
+                        else -> nodeRepository.observeChildren(s.parentId, s.sort)
                     }
                 },
                 nodeRepository.observeFolderStats(),
@@ -81,14 +128,15 @@ class FilesViewModel
                     } else {
                         emptyMap()
                     }
+                val visibleNodes = nodes.filter { node -> s.categoryFilter?.matches(node) ?: true }
                 s.copy(
-                    nodes = nodes,
+                    nodes = visibleNodes,
                     searchPaths = paths,
                     folderStats = folderStats,
                     encryptionEnabled = config.encryptionEnabled,
                 )
             }
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FilesUiState())
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialState)
 
         /** Đường dẫn "/a/b" của các tổ tiên (không gồm chính node); kết quả chỉ có trong [byId] → chỉ hiện được phần trong kết quả. */
         private fun buildPathString(
@@ -122,6 +170,10 @@ class FilesViewModel
                     _uiState.update { it.copy(searching = false, query = "") }
                     true
                 }
+                s.categoryFilter != null -> {
+                    clearCategoryFilter()
+                    true
+                }
                 s.breadcrumbs.isEmpty() -> false
                 else -> {
                     val crumbs = s.breadcrumbs.dropLast(1)
@@ -129,6 +181,19 @@ class FilesViewModel
                     true
                 }
             }
+        }
+
+        fun clearCategoryFilter() {
+            _uiState.update {
+                it.copy(
+                    parentId = null,
+                    breadcrumbs = emptyList(),
+                    categoryFilter = null,
+                    searching = false,
+                    query = "",
+                )
+            }
+            savedStateHandle["category"] = null
         }
 
         fun onQueryChange(value: String) {

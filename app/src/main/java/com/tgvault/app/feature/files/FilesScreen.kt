@@ -125,7 +125,7 @@ fun FilesScreen(
         }
 
     // Nút back hệ thống: lên thư mục cha trước, hết cha mới thoát tab
-    BackHandler(enabled = state.searching || state.breadcrumbs.isNotEmpty()) {
+    BackHandler(enabled = state.searching || state.categoryFilter != null || state.breadcrumbs.isNotEmpty()) {
         viewModel.navigateUp()
     }
 
@@ -161,7 +161,10 @@ fun FilesScreen(
                         } else {
                             // Header theo thiết kế Stitch: tiêu đề + chip E2E khi bật mã hoá
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(R.string.tab_files), style = MaterialTheme.typography.headlineLarge)
+                                Text(
+                                    stringResource(state.categoryFilter?.labelRes ?: R.string.tab_files),
+                                    style = MaterialTheme.typography.headlineLarge,
+                                )
                                 if (state.encryptionEnabled) {
                                     Spacer(Modifier.width(Spacing.x2))
                                     Surface(
@@ -189,7 +192,7 @@ fun FilesScreen(
                                         contentDescription = stringResource(R.string.desc_clear_search),
                                     )
                                 }
-                            state.breadcrumbs.isNotEmpty() ->
+                            state.categoryFilter != null || state.breadcrumbs.isNotEmpty() ->
                                 IconButton(onClick = { viewModel.navigateUp() }) {
                                     Icon(
                                         Icons.AutoMirrored.Rounded.ArrowBack,

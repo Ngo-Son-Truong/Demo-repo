@@ -29,13 +29,13 @@ import com.tgvault.app.domain.model.TransferDirection
 import com.tgvault.app.domain.model.TransferState
 import com.tgvault.app.domain.repository.ConfigRepository
 import com.tgvault.app.domain.repository.NodeRepository
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import timber.log.Timber
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** NodeRepository trên Room; thao tác nhiều bảng luôn trong transaction (SPEC §16). */
 @Singleton
@@ -73,6 +73,23 @@ class NodeRepositoryImpl
             val args = if (parentId == null) emptyArray<Any?>() else arrayOf(parentId)
             return nodeDao.observeChildrenSorted(SimpleSQLiteQuery(sql, args))
                 .map { list -> list.map { it.toDomain() } }
+        }
+
+        override fun observeAllFiles(sort: NodeSort): Flow<List<Node>> {
+            val column =
+                when (sort.field) {
+                    NodeSortField.NAME -> "nameNormalized"
+                    NodeSortField.DATE -> "modifiedAt"
+                    NodeSortField.SIZE -> "sizeBytes"
+                }
+            val direction = if (sort.ascending) "ASC" else "DESC"
+            val sql =
+                """
+                SELECT * FROM nodes
+                WHERE type = 'FILE' AND trashedAt IS NULL
+                ORDER BY $column $direction, id ASC
+                """.trimIndent()
+            return nodeDao.observeAllFilesSorted(SimpleSQLiteQuery(sql)).map { list -> list.map { it.toDomain() } }
         }
 
         override fun observeNode(id: String): Flow<Node?> = nodeDao.observeById(id).map { it?.toDomain() }

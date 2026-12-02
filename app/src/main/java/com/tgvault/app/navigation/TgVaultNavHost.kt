@@ -25,6 +25,8 @@ import com.tgvault.app.feature.settings.SettingsScreen
 import com.tgvault.app.feature.transfers.TransfersScreen
 import com.tgvault.app.feature.trash.TrashScreen
 
+private const val FILES_CATEGORY_ROUTE = "files/category/{category}"
+
 /**
  * Điều hướng chính (TeleVault redesign 2026-12): 5 tab với bottom dock "liquid glass"
  * nổi ([GlassNavDock]); màn mặc định là Tổng quan (dashboard).
@@ -37,8 +39,9 @@ fun TgVaultNavHost() {
     val currentRoute = backStackEntry?.destination?.route
     val motion = currentMotionConfig()
 
-    // Chỉ hiện dock ở màn tab gốc; màn Player/Preview chiếm toàn màn hình
-    val showDock = TopLevelDestination.entries.any { it.route == currentRoute }
+    // Category results are still part of the Files tab; Player/Preview hide the dock.
+    val dockRoute = if (currentRoute == FILES_CATEGORY_ROUTE) TopLevelDestination.FILES.route else currentRoute
+    val showDock = TopLevelDestination.entries.any { it.route == dockRoute }
 
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
@@ -51,10 +54,27 @@ fun TgVaultNavHost() {
             composable(TopLevelDestination.DASHBOARD.route) {
                 DashboardScreen(
                     onOpenFiles = { navController.navigate(TopLevelDestination.FILES.route) },
+                    onOpenCategory = { category ->
+                        navController.navigate("files/category/${category.name.lowercase()}")
+                    },
                     onOpenTransfers = { navController.navigate(TopLevelDestination.TRANSFERS.route) },
                 )
             }
             composable(TopLevelDestination.FILES.route) {
+                FilesScreen(
+                    onOpenFile = { node ->
+                        when (FileUtils.mimeKind(node.mimeType)) {
+                            FileUtils.MimeKind.VIDEO, FileUtils.MimeKind.AUDIO ->
+                                navController.navigate("player/${node.id}")
+                            else -> navController.navigate("preview/${node.id}")
+                        }
+                    },
+                )
+            }
+            composable(
+                route = FILES_CATEGORY_ROUTE,
+                arguments = listOf(navArgument("category") { type = NavType.StringType }),
+            ) {
                 FilesScreen(
                     onOpenFile = { node ->
                         when (FileUtils.mimeKind(node.mimeType)) {
@@ -84,12 +104,21 @@ fun TgVaultNavHost() {
 
         if (showDock) {
             GlassNavDock(
-                currentRoute = currentRoute,
+                currentRoute = dockRoute,
                 onSelect = { dest ->
-                    navController.navigate(dest.route) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+                    if (dest == TopLevelDestination.DASHBOARD) {
+                        // Always collapse any tab/category stack back to the dashboard entry.
+                        navController.navigate(TopLevelDestination.DASHBOARD.route) {
+                            popUpTo(TopLevelDestination.DASHBOARD.route) { inclusive = false }
+                            launchSingleTop = true
+                            restoreState = false
+                        }
+                    } else {
+                        navController.navigate(dest.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
                 },
                 modifier = Modifier.align(Alignment.BottomCenter),

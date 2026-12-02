@@ -63,6 +63,7 @@ import java.text.NumberFormat
 fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
     onOpenFiles: () -> Unit = {},
+    onOpenCategory: (Category) -> Unit = {},
     onOpenTransfers: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -93,7 +94,7 @@ fun DashboardScreen(
                 onAction = onOpenFiles,
             )
             Spacer(Modifier.height(Spacing.x2))
-            CategoryGrid(state.categories, onOpenFiles)
+            CategoryGrid(state.categories, onOpenCategory)
             Spacer(Modifier.height(Spacing.x6))
             SectionLabelRow(label = stringResource(R.string.dash_recent_activity))
             Spacer(Modifier.height(Spacing.x2))
@@ -252,7 +253,7 @@ private fun CategoryLegend(state: DashboardUiState) {
 @Composable
 private fun CategoryGrid(
     categories: List<CategoryStat>,
-    onOpenFiles: () -> Unit,
+    onOpenCategory: (Category) -> Unit,
 ) {
     categories.chunked(2).forEach { rowItems ->
         Row(
@@ -260,7 +261,7 @@ private fun CategoryGrid(
             modifier = Modifier.fillMaxWidth(),
         ) {
             rowItems.forEach { cat ->
-                CategoryCard(cat, onOpenFiles, Modifier.weight(1f))
+                CategoryCard(cat, { onOpenCategory(cat.kind) }, Modifier.weight(1f))
             }
             if (rowItems.size == 1) Spacer(Modifier.weight(1f))
         }
