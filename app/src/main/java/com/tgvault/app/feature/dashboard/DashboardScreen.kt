@@ -89,7 +89,7 @@ fun DashboardScreen(
             SectionLabelRow(label = stringResource(R.string.dash_recent_activity))
             Spacer(Modifier.height(Spacing.x2))
             RecentActivityRow(state, onOpenTransfers)
-                Spacer(Modifier.height(Spacing.x8))
+            Spacer(Modifier.height(Spacing.x8))
         }
     }
 }
