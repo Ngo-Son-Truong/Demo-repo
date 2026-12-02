@@ -6,9 +6,8 @@ import androidx.compose.ui.graphics.Color
  * Palette TeleVault (redesign theo bộ thiết kế Stitch, 2026-12):
  * tông indigo-xanh, có surface containers đầy đủ cho kiểu "liquid glass".
  * Seed lịch sử: #2AABEE (Telegram-blue) — thương hiệu mới chuyển sang #1A53C8/#5F8BFF.
+ * Dưới đây là light scheme.
  */
-
-// Light scheme
 val LightPrimary = Color(0xFF1A53C8)
 val LightOnPrimary = Color(0xFFFFFFFF)
 val LightPrimaryContainer = Color(0xFF3E6EE3)
