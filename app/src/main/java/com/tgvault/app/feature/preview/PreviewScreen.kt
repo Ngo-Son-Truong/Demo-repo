@@ -259,7 +259,10 @@ private fun ImmersiveImageViewer(
                 ) {
                     Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.preview_zoom_out))
                 }
-                IconButton(onClick = { scale = 1f; offset = Offset.Zero }) {
+                IconButton(onClick = {
+                    scale = 1f
+                    offset = Offset.Zero
+                }) {
                     Icon(Icons.Rounded.RestartAlt, contentDescription = stringResource(R.string.preview_reset_zoom))
                 }
                 IconButton(onClick = { scale = (scale * 1.4f).coerceAtMost(6f) }) {

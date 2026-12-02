@@ -332,7 +332,7 @@ private fun ImmersiveVideoViewer(
                                 player.setPlaybackParameters(PlaybackParameters(next))
                             },
                         ) {
-                            Text("${playbackSpeed}×", style = TgTextStyles.monoSm)
+                            Text("$playbackSpeed×", style = TgTextStyles.monoSm)
                         }
                         IconButton(onClick = { controlsVisible = false }) {
                             Icon(
