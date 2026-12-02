@@ -3,7 +3,6 @@ package com.tgvault.app.core.designsystem
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -38,6 +37,11 @@ private val LightColorScheme =
         onSurfaceVariant = LightOnSurfaceVariant,
         outline = LightOutline,
         outlineVariant = LightOutlineVariant,
+        surfaceContainerLowest = LightSurfaceContainerLowest,
+        surfaceContainerLow = LightSurfaceContainerLow,
+        surfaceContainer = LightSurfaceContainer,
+        surfaceContainerHigh = LightSurfaceContainerHigh,
+        surfaceContainerHighest = LightSurfaceContainerHighest,
     )
 
 private val DarkColorScheme =
@@ -66,16 +70,22 @@ private val DarkColorScheme =
         onSurfaceVariant = DarkOnSurfaceVariant,
         outline = DarkOutline,
         outlineVariant = DarkOutlineVariant,
+        surfaceContainerLowest = DarkSurfaceContainerLowest,
+        surfaceContainerLow = DarkSurfaceContainerLow,
+        surfaceContainer = DarkSurfaceContainer,
+        surfaceContainerHigh = DarkSurfaceContainerHigh,
+        surfaceContainerHighest = DarkSurfaceContainerHighest,
     )
 
 /**
- * Theme gốc (SPEC §15.2): Material 3, seed #2AABEE, dynamic color mặc định trên Android 12+,
+ * Theme gốc (SPEC §15.2): Material 3, palette TeleVault indigo (redesign Stitch 2026-12);
+ * dynamic color TẮT mặc định để giữ nhận diện thương hiệu,
  * sáng/tối theo hệ thống. Provide [LocalReduceMotion] cho toàn cây UI.
  */
 @Composable
 fun TgVaultTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme =
@@ -92,7 +102,7 @@ fun TgVaultTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             shapes = TgShapes,
-            typography = Typography(),
+            typography = TgTypography,
             content = content,
         )
     }

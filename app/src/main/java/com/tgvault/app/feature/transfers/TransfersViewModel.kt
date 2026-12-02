@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tgvault.app.data.transfer.TransferScheduler
 import com.tgvault.app.domain.model.Transfer
+import com.tgvault.app.domain.model.TransferState
 import com.tgvault.app.domain.repository.NodeRepository
 import com.tgvault.app.domain.repository.TransferRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.util.Calendar
 import javax.inject.Inject
 
 /** Transfer + tên node (để hiển thị thay vì id). */
@@ -57,9 +59,25 @@ class TransfersViewModel
 
         fun retry(id: String) = launchSafely { transferScheduler.retry(id) }
 
+        /** Xoá lịch sử truyền tải đã kết thúc (DONE/FAILED/CANCELLED) — FR-TR-3. */
+        fun clearFinished() = launchSafely { transferRepository.clearFinished() }
+
         private fun launchSafely(block: suspend () -> Unit) {
             viewModelScope.launch {
                 runCatching { block() }.onFailure { Timber.w(it, "transfer action lỗi") }
             }
         }
     }
+
+/** Trạng thái còn đang xử lý (hiển thị progress + nút điều khiển). */
+internal val ACTIVE_STATES = setOf(TransferState.QUEUED, TransferState.RUNNING, TransferState.PAUSED)
+
+/** Mốc 00:00 hôm nay — nhóm "Đã hoàn tất hôm nay". */
+internal fun startOfTodayMillis(): Long {
+    val cal = Calendar.getInstance()
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    return cal.timeInMillis
+}

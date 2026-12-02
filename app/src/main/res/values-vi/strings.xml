@@ -215,8 +215,40 @@
     <string name="about_source">Mã nguồn trên GitHub</string>
 
     <!-- Redesign UX/UI: nhóm truyền tải + FAB speed-dial -->
-    <string name="transfers_group_active">Đang chạy</string>
-    <string name="transfers_group_done">Hoàn tất</string>
     <string name="tr_percent">%1$d%%</string>
     <string name="files_add">Thêm</string>
+
+    <!-- TeleVault redesign (Stitch 2026-12) -->
+    <string name="tab_dashboard">Tổng quan</string>
+    <string name="set_security">Bảo mật</string>
+    <string name="dash_e2e_badge">E2E</string>
+    <string name="dash_total_storage">Tổng dung lượng</string>
+    <string name="dash_files_uploaded">Tệp đã tải lên</string>
+    <string name="dash_categories">Phân loại tệp</string>
+    <string name="dash_see_all">Xem tất cả</string>
+    <string name="dash_cat_images">Ảnh</string>
+    <string name="dash_cat_videos">Video</string>
+    <string name="dash_cat_docs">Tài liệu</string>
+    <string name="dash_cat_other">Tệp khác</string>
+    <string name="dash_files_count">%1$d tệp</string>
+    <string name="dash_no_files_yet">Chưa có tệp nào — hãy tải lên!</string>
+    <string name="dash_recent_activity">Hoạt động gần đây</string>
+    <string name="dash_uploaded_today">Đã tải lên hôm nay</string>
+    <string name="dash_uploaded_today_sub">%1$d mục · %2$s</string>
+    <string name="tr_filter_all">Tất cả (%1$d)</string>
+    <string name="tr_filter_active">Đang tải</string>
+    <string name="tr_filter_done">Hoàn tất</string>
+    <string name="tr_clear_history">Xoá lịch sử</string>
+    <string name="tr_done_today">Đã hoàn tất hôm nay</string>
+    <string name="trash_clear_all">Dọn sạch</string>
+    <string name="trash_clear_confirm_title">Dọn sạch thùng rác?</string>
+    <string name="trash_clear_confirm_body">Mọi mục trong thùng rác sẽ bị xoá vĩnh viễn khỏi Telegram. Không thể hoàn tác.</string>
+    <string name="files_folders_header">Thư mục (%1$d)</string>
+    <string name="files_files_header">Tệp (%1$d)</string>
+    <string name="files_folder_sub">%1$d mục</string>
+    <string name="set_encryption_title">Mã hoá đầu-cuối</string>
+    <string name="set_applock_title">Khoá app</string>
+    <string name="set_applock_toggle">Yêu cầu PIN khi mở</string>
+    <string name="set_applock_toggle_sub">Bảo vệ ứng dụng khi mở lại hoặc sau thời gian chờ</string>
+    <string name="set_mtproto_title">Tăng tốc video MTProto</string>
 </resources>

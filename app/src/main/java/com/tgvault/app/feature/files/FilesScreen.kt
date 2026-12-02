@@ -4,12 +4,7 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -51,7 +45,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +52,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -88,18 +80,19 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.tgvault.app.R
-import com.tgvault.app.core.designsystem.MotionConfig
-import com.tgvault.app.core.designsystem.MotionSpecs
 import com.tgvault.app.core.designsystem.Spacing
 import com.tgvault.app.core.designsystem.components.EmptyState
 import com.tgvault.app.core.designsystem.components.TgTextField
-import com.tgvault.app.core.designsystem.currentMotionConfig
+import com.tgvault.app.core.designsystem.TgTextStyles
 import com.tgvault.app.core.thumb.ThumbnailCache
 import com.tgvault.app.core.util.FileUtils
+import com.tgvault.app.domain.model.FolderStat
 import com.tgvault.app.domain.model.Node
 import com.tgvault.app.domain.model.NodeSortField
 import com.tgvault.app.domain.model.NodeStatus
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
 
 /**
  * Màn Tệp (SPEC §15.3 màn 3): breadcrumbs, list, sort, search, FAB Upload/Tạo thư mục,
@@ -134,7 +127,6 @@ fun FilesScreen(
     }
 
     var showCreateFolder by remember { mutableStateOf(false) }
-    var dialOpen by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Node?>(null) }
 
     // Share-out: tải về Downloads trước, xong mở chooser (FR-FILE-4)
@@ -159,7 +151,24 @@ fun FilesScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         } else {
-                            Text(stringResource(R.string.tab_files))
+                            // Header theo thiết kế Stitch: tiêu đề + chip E2E khi bật mã hoá
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.tab_files))
+                                if (state.encryptionEnabled) {
+                                    Spacer(Modifier.width(Spacing.x2))
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.dash_e2e_badge),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = Spacing.x2, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     },
                     navigationIcon = {
@@ -210,45 +219,116 @@ fun FilesScreen(
                         onAction = { pickLauncher.launch(arrayOf("*/*")) },
                     )
                 } else {
+                    // Khi duyệt thường: nhóm "Thư mục (N)" trước rồi "Tệp (N)" (thiết kế Stitch);
+                    // khi search: danh sách phẳng kèm đường dẫn.
+                    val folders = if (state.searching) emptyList() else state.nodes.filter { it.isFolder }
+                    val files = state.nodes.filter { !it.isFolder }
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        items(state.nodes, key = { it.id }) { node ->
-                            NodeRow(
-                                node = node,
-                                parentPath = state.searchPaths[node.id],
-                                onClick = { onNodeTap(node, viewModel, onOpenFile) },
-                                onDownload = { viewModel.download(node) },
-                                onShare = { shareNode(node) },
-                                onRename = { renameTarget = node },
-                                onTrash = { viewModel.trash(node) },
-                            )
+                        if (folders.isNotEmpty()) {
+                            item(key = "h-folders") {
+                                SectionHeader(
+                                    stringResource(R.string.files_folders_header, folders.size),
+                                    trailing =
+                                        FileUtils.formatBytes(
+                                            folders.sumOf { state.folderStats[it.id]?.totalBytes ?: 0L },
+                                        ),
+                                )
+                            }
+                            items(folders, key = { it.id }) { node ->
+                                NodeRow(
+                                    node = node,
+                                    parentPath = null,
+                                    folderStat = state.folderStats[node.id],
+                                    onClick = { onNodeTap(node, viewModel, onOpenFile) },
+                                    onDownload = { viewModel.download(node) },
+                                    onShare = { shareNode(node) },
+                                    onRename = { renameTarget = node },
+                                    onTrash = { viewModel.trash(node) },
+                                )
+                            }
                         }
+                        if (files.isNotEmpty()) {
+                            item(key = "h-files") {
+                                SectionHeader(stringResource(R.string.files_files_header, files.size))
+                            }
+                            items(files, key = { it.id }) { node ->
+                                NodeRow(
+                                    node = node,
+                                    parentPath = state.searchPaths[node.id],
+                                    folderStat = null,
+                                    onClick = { onNodeTap(node, viewModel, onOpenFile) },
+                                    onDownload = { viewModel.download(node) },
+                                    onShare = { shareNode(node) },
+                                    onRename = { renameTarget = node },
+                                    onTrash = { viewModel.trash(node) },
+                                )
+                            }
+                        }
+                        item { Spacer(Modifier.size(DOCK_CLEARANCE)) }
                     }
                 }
             }
         }
 
-        // Scrim khi speed-dial mở — FAB nổi trên scrim (SPEC §15.4)
-        if (dialOpen) {
-            Box(
+        // 2 nút pill nổi (thiết kế Stitch): "Thư mục mới" (secondary) + "Tải lên" (primary),
+        // đặt cao hơn dock điều hướng tròn.
+        Row(
+            modifier =
                 Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA))
-                    .clickable { dialOpen = false },
-            )
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = Spacing.x4, bottom = DOCK_CLEARANCE),
+        ) {
+            Surface(
+                onClick = { showCreateFolder = true },
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 6.dp,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = Spacing.x3, vertical = Spacing.x2),
+                ) {
+                    Icon(
+                        Icons.Rounded.CreateNewFolder,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(Spacing.x2))
+                    Text(
+                        stringResource(R.string.files_new_folder),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            Spacer(Modifier.width(Spacing.x2))
+            Surface(
+                onClick = { pickLauncher.launch(arrayOf("*/*")) },
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.primary,
+                shadowElevation = 6.dp,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = Spacing.x3, vertical = Spacing.x2),
+                ) {
+                    Icon(
+                        Icons.Rounded.UploadFile,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(Spacing.x2))
+                    Text(
+                        stringResource(R.string.files_upload),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
         }
-        FilesSpeedDial(
-            open = dialOpen,
-            onToggle = { dialOpen = !dialOpen },
-            onUpload = {
-                dialOpen = false
-                pickLauncher.launch(arrayOf("*/*"))
-            },
-            onNewFolder = {
-                dialOpen = false
-                showCreateFolder = true
-            },
-            modifier = Modifier.align(Alignment.BottomEnd),
-        )
     }
 
     if (showCreateFolder) {
@@ -272,6 +352,34 @@ fun FilesScreen(
                 renameTarget = null
             },
         )
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    trailing: String? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.x4, end = Spacing.x4, top = Spacing.x3, bottom = Spacing.x1),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                trailing,
+                style = TgTextStyles.monoSm,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -347,6 +455,7 @@ private fun SortMenu(
 private fun NodeRow(
     node: Node,
     parentPath: String?,
+    folderStat: FolderStat?,
     onClick: () -> Unit,
     onDownload: () -> Unit,
     onShare: () -> Unit,
@@ -370,10 +479,25 @@ private fun NodeRow(
                     )
                 }
                 if (node.isFolder) {
-                    Text(stringResource(R.string.files_folder))
+                    // "18 mục · 4,2 GB" (mono) — thay nhãn "Thư mục" đơn lẻ
+                    Text(
+                        if (folderStat != null) {
+                            stringResource(R.string.files_folder_sub, folderStat.childCount) +
+                                " · " + FileUtils.formatBytes(folderStat.totalBytes)
+                        } else {
+                            stringResource(R.string.files_folder_sub, 0)
+                        },
+                        style = TgTextStyles.monoSm,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(FileUtils.formatBytes(node.sizeBytes))
+                        Text(
+                            FileUtils.formatBytes(node.sizeBytes) +
+                                " · " + DateFormat.getDateInstance(DateFormat.SHORT).format(Date(node.createdAt)),
+                            style = TgTextStyles.monoSm,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         if (node.status == NodeStatus.PENDING || node.status == NodeStatus.UPLOADING) {
                             Spacer(Modifier.width(Spacing.x2))
                             Text(
@@ -593,98 +717,4 @@ private fun ShareOutEffect(
     }
 }
 
-// ---------------- Speed-dial FAB (SPEC §15.4: stagger 40 ms, scale + fade) ----------------
-
-@Composable
-private fun FilesSpeedDial(
-    open: Boolean,
-    onToggle: () -> Unit,
-    onUpload: () -> Unit,
-    onNewFolder: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        horizontalAlignment = Alignment.End,
-        modifier = modifier.navigationBarsPadding().padding(Spacing.x4),
-    ) {
-        // index 0 = xa FAB nhất (hiện sau); index 1 = gần FAB (hiện trước) — stagger mở từ FAB lên
-        SpeedDialItem(
-            visible = open,
-            delayIndex = 1,
-            labelRes = R.string.files_upload,
-            icon = Icons.Rounded.UploadFile,
-            onClick = onUpload,
-        )
-        SpeedDialItem(
-            visible = open,
-            delayIndex = 0,
-            labelRes = R.string.files_new_folder,
-            icon = Icons.Rounded.CreateNewFolder,
-            onClick = onNewFolder,
-        )
-        FloatingActionButton(onClick = onToggle) {
-            Icon(
-                if (open) Icons.Rounded.Close else Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.files_add),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SpeedDialItem(
-    visible: Boolean,
-    delayIndex: Int,
-    labelRes: Int,
-    icon: ImageVector,
-    onClick: () -> Unit,
-) {
-    val motion = currentMotionConfig()
-    AnimatedVisibility(
-        visible = visible,
-        enter =
-            MotionSpecs.fadeIn(motion, MotionConfig.DURATION_SHORT) +
-                scaleIn(
-                    animationSpec =
-                        MotionSpecs.tween(
-                            motion,
-                            MotionConfig.DURATION_SHORT,
-                            delayMs = motion.staggerMs(MotionConfig.STAGGER_SPEED_DIAL) * delayIndex,
-                        ),
-                    initialScale = 0.9f,
-                ),
-        exit =
-            MotionSpecs.fadeOut(motion, MotionConfig.DURATION_SHORT) +
-                scaleOut(
-                    animationSpec = MotionSpecs.tween(motion, MotionConfig.DURATION_SHORT),
-                    targetScale = 0.9f,
-                ),
-    ) {
-        Column(horizontalAlignment = Alignment.End) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = 2.dp,
-                ) {
-                    Text(
-                        stringResource(labelRes),
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = Spacing.x3, vertical = Spacing.x1),
-                    )
-                }
-                Spacer(Modifier.width(Spacing.x2))
-                SmallFloatingActionButton(
-                    onClick = onClick,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Icon(icon, contentDescription = stringResource(labelRes))
-                }
-            }
-            Spacer(Modifier.size(Spacing.x3))
-        }
-    }
-}
-
-private const val SCRIM_ALPHA = 0.35f
+private val DOCK_CLEARANCE = 96.dp

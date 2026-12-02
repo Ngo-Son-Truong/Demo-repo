@@ -22,8 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudSync
-import androidx.compose.material.icons.rounded.EnhancedEncryption
-import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -33,6 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +65,7 @@ import com.tgvault.app.R
 import com.tgvault.app.RootViewModel
 import com.tgvault.app.core.crypto.CryptoScheme
 import com.tgvault.app.core.designsystem.Spacing
+import com.tgvault.app.core.designsystem.TgTextStyles
 import com.tgvault.app.core.designsystem.components.TgPrimaryButton
 import com.tgvault.app.core.designsystem.components.TgSecondaryButton
 import com.tgvault.app.domain.model.DriveConfig
@@ -89,7 +90,18 @@ fun SettingsScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
-                title = { Text(stringResource(R.string.tab_settings)) },
+                title = {
+                    // Header theo thiết kế Stitch: "Cài đặt" + phiên bản mono nhỏ
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.tab_settings))
+                        Spacer(Modifier.width(Spacing.x2))
+                        Text(
+                            "v" + BuildConfig.VERSION_NAME,
+                            style = TgTextStyles.monoSm,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -103,11 +115,12 @@ fun SettingsScreen(
                     .padding(Spacing.x4),
             verticalArrangement = Arrangement.spacedBy(Spacing.x4),
         ) {
-            // Redesign: mỗi nhóm cài đặt là một card có icon (M3 settings pattern)
-            SettingsCard(Icons.Rounded.EnhancedEncryption, R.string.set_encryption) {
+            // Redesign Stitch: nhóm theo section có icon; Bảo mật gộp E2E + Khoá app
+            SettingsCard(Icons.Rounded.Lock, R.string.set_security) {
                 EncryptionSection(viewModel, config)
-            }
-            SettingsCard(Icons.Rounded.Fingerprint, R.string.set_applock) {
+                Spacer(Modifier.height(Spacing.x3))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(Spacing.x3))
                 AppLockSection(viewModel, config)
             }
             SettingsCard(Icons.Rounded.CloudSync, R.string.set_backup) {
@@ -342,6 +355,10 @@ private fun EncryptionSection(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
+                stringResource(R.string.set_encryption),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
                 stringResource(R.string.set_encryption_sub),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -417,7 +434,11 @@ private fun AppLockSection(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                stringResource(R.string.set_applock_sub),
+                stringResource(R.string.set_applock),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                stringResource(R.string.set_applock_toggle_sub),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

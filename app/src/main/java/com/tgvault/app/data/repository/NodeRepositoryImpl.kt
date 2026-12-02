@@ -274,6 +274,18 @@ class NodeRepositoryImpl
             return purged
         }
 
+        override fun observeFileSizesByMime(): Flow<List<com.tgvault.app.domain.model.MimeSize>> =
+            nodeDao.observeFileSizesByMime().map { rows ->
+                rows.map { com.tgvault.app.domain.model.MimeSize(it.mimeType, it.sizeBytes) }
+            }
+
+        override fun observeFolderStats(): Flow<Map<String, com.tgvault.app.domain.model.FolderStat>> =
+            nodeDao.observeFolderStats().map { rows ->
+                rows.associate {
+                    it.folderId to com.tgvault.app.domain.model.FolderStat(it.childCount, it.totalBytes)
+                }
+            }
+
         override fun observeStorageStats(): Flow<StorageStats> =
             combine(nodeDao.observeFileStats(), chunkDao.observeTotalCount()) { stats, chunkCount ->
                 StorageStats(

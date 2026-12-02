@@ -215,8 +215,40 @@
     <string name="about_source">Source code on GitHub</string>
 
     <!-- Redesign UX/UI: nhóm truyền tải + FAB speed-dial -->
-    <string name="transfers_group_active">Active</string>
-    <string name="transfers_group_done">Completed</string>
     <string name="tr_percent">%1$d%%</string>
     <string name="files_add">Add</string>
+
+    <!-- TeleVault redesign (Stitch 2026-12) -->
+    <string name="tab_dashboard">Dashboard</string>
+    <string name="set_security">Security</string>
+    <string name="dash_e2e_badge">E2E</string>
+    <string name="dash_total_storage">Total storage</string>
+    <string name="dash_files_uploaded">Files uploaded</string>
+    <string name="dash_categories">File categories</string>
+    <string name="dash_see_all">See all</string>
+    <string name="dash_cat_images">Photos</string>
+    <string name="dash_cat_videos">Videos</string>
+    <string name="dash_cat_docs">Documents</string>
+    <string name="dash_cat_other">Other files</string>
+    <string name="dash_files_count">%1$d files</string>
+    <string name="dash_no_files_yet">No files yet — upload something!</string>
+    <string name="dash_recent_activity">Recent activity</string>
+    <string name="dash_uploaded_today">Uploaded today</string>
+    <string name="dash_uploaded_today_sub">%1$d items · %2$s</string>
+    <string name="tr_filter_all">All (%1$d)</string>
+    <string name="tr_filter_active">Active</string>
+    <string name="tr_filter_done">Done</string>
+    <string name="tr_clear_history">Clear history</string>
+    <string name="tr_done_today">Completed today</string>
+    <string name="trash_clear_all">Empty trash</string>
+    <string name="trash_clear_confirm_title">Empty trash?</string>
+    <string name="trash_clear_confirm_body">All items in trash will be permanently deleted from Telegram. This cannot be undone.</string>
+    <string name="files_folders_header">Folders (%1$d)</string>
+    <string name="files_files_header">Files (%1$d)</string>
+    <string name="files_folder_sub">%1$d items</string>
+    <string name="set_encryption_title">End-to-end encryption</string>
+    <string name="set_applock_title">App lock</string>
+    <string name="set_applock_toggle">Require PIN on open</string>
+    <string name="set_applock_toggle_sub">Protects the app when opened or after idle timeout</string>
+    <string name="set_mtproto_title">MTProto video acceleration</string>
 </resources>

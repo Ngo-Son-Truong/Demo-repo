@@ -118,4 +118,10 @@ data class NodeSort(
 
 data class StorageStats(val fileCount: Long, val totalBytes: Long, val chunkCount: Long)
 
+/** Dung lượng 1 tệp theo mime — dashboard phân loại (TeleVault redesign). */
+data class MimeSize(val mimeType: String?, val sizeBytes: Long)
+
+/** Thống kê con trực tiếp của một thư mục (số mục + tổng byte). */
+data class FolderStat(val childCount: Long, val totalBytes: Long)
+
 data class DeleteOutcome(val deletedChunks: Int, val orphanedChunks: Int)

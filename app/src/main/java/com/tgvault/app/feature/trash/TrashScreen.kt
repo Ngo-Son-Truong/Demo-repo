@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -15,10 +16,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -27,12 +28,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +47,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tgvault.app.R
 import com.tgvault.app.core.designsystem.Spacing
+import com.tgvault.app.core.designsystem.TgTextStyles
 import com.tgvault.app.core.designsystem.components.EmptyState
 import com.tgvault.app.core.designsystem.components.TgSecondaryButton
 import com.tgvault.app.core.util.FileUtils
@@ -56,23 +56,31 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * M9-3: màn thùng rác — liệt kê, khôi phục, xoá vĩnh viễn (confirm), banner 30 ngày.
- * Redesign: LargeTopAppBar thu gọn, banner thông tin có icon, empty state chuẩn,
- * hàng có icon tonal + nút hành động rõ mức độ (khôi phục nổi, xoá vĩnh viễn là icon lỗi).
+ * Màn Thùng rác (TeleVault redesign): header nhỏ + nút "Dọn sạch" (xoá hết, có confirm),
+ * banner tự-xoá-30-ngày, hàng có icon tonal + khôi phục / xoá vĩnh viễn.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrashScreen(viewModel: TrashViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var deleteTarget by remember { mutableStateOf<Node?>(null) }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var confirmEmptyAll by remember { mutableStateOf(false) }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.trash_title)) },
-                scrollBehavior = scrollBehavior,
+                actions = {
+                    TextButton(
+                        onClick = { confirmEmptyAll = true },
+                        enabled = state.roots.isNotEmpty(),
+                    ) {
+                        Text(
+                            stringResource(R.string.trash_clear_all),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
             )
         },
     ) { padding ->
@@ -80,7 +88,7 @@ fun TrashScreen(viewModel: TrashViewModel = hiltViewModel()) {
             TrashBanner()
             if (state.roots.isEmpty() && !state.loading) {
                 EmptyState(
-                    icon = Icons.Rounded.Delete,
+                    icon = Icons.Rounded.DeleteSweep,
                     title = stringResource(R.string.trash_empty),
                 )
             } else {
@@ -92,6 +100,7 @@ fun TrashScreen(viewModel: TrashViewModel = hiltViewModel()) {
                             onDeleteForever = { deleteTarget = node },
                         )
                     }
+                    item { Spacer(Modifier.height(Spacing.x8)) }
                 }
             }
         }
@@ -119,9 +128,35 @@ fun TrashScreen(viewModel: TrashViewModel = hiltViewModel()) {
             },
         )
     }
+
+    if (confirmEmptyAll) {
+        AlertDialog(
+            onDismissRequest = { confirmEmptyAll = false },
+            title = { Text(stringResource(R.string.trash_clear_confirm_title)) },
+            text = { Text(stringResource(R.string.trash_clear_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.emptyTrash()
+                        confirmEmptyAll = false
+                    },
+                ) {
+                    Text(
+                        stringResource(R.string.trash_clear_all),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmEmptyAll = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 }
 
-/** Banner thông tin "tự xoá sau 30 ngày" — tonal card có icon (không chỉ bằng màu, §15.5). */
+/** Banner "tự xoá sau 30 ngày" — icon history (auto_delete) theo thiết kế Stitch. */
 @Composable
 private fun TrashBanner() {
     Card(
@@ -129,7 +164,7 @@ private fun TrashBanner() {
         shape = RoundedCornerShape(CARD_CORNER_DP.dp),
         colors =
             CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ),
     ) {
         Row(
@@ -137,15 +172,15 @@ private fun TrashBanner() {
             modifier = Modifier.padding(Spacing.x3),
         ) {
             Icon(
-                Icons.Rounded.Info,
+                Icons.Rounded.History,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.width(Spacing.x3))
             Text(
                 stringResource(R.string.trash_banner),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -177,7 +212,7 @@ private fun TrashRow(
         Column(Modifier.weight(1f).padding(start = Spacing.x3)) {
             Text(
                 node.name,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -190,7 +225,7 @@ private fun TrashRow(
                 }
             Text(
                 sub,
-                style = MaterialTheme.typography.bodySmall,
+                style = TgTextStyles.monoSm,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

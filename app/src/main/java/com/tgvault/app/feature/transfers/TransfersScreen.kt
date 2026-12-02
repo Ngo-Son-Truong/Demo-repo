@@ -1,6 +1,7 @@
 package com.tgvault.app.feature.transfers
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
@@ -30,17 +32,21 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,71 +54,198 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tgvault.app.R
 import com.tgvault.app.core.designsystem.Spacing
+import com.tgvault.app.core.designsystem.TgTextStyles
 import com.tgvault.app.core.designsystem.components.EmptyState
 import com.tgvault.app.core.util.FileUtils
 import com.tgvault.app.domain.model.TransferDirection
 import com.tgvault.app.domain.model.TransferState
 
 /**
- * Màn Truyền tải (SPEC §15.3 màn 4): hàng đợi với pause/resume/cancel/retry (FR-TR-2).
- * Redesign: LargeTopAppBar thu gọn khi cuộn; danh sách nhóm Đang chạy / Hoàn tất;
- * mỗi mục là card có icon hướng trong vòng tròn tonal + % tiến độ.
+ * Màn Truyền tải (TeleVault redesign): header nhỏ + "Xoá lịch sử", filter tabs
+ * (Tất cả / Đang tải / Hoàn tất), nhóm "Đã hoàn tất hôm nay" kèm mono tổng bytes.
+ * Mỗi mục: badge hướng tròn + tên + mono X/Y + chip trạng thái + progress.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransfersScreen(viewModel: TransfersViewModel = hiltViewModel()) {
     val items by viewModel.items.collectAsStateWithLifecycle()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var filter by rememberSaveable { mutableStateOf(TransferFilter.ALL.name) }
+    val activeFilter = TransferFilter.valueOf(filter)
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.tab_transfers)) },
-                scrollBehavior = scrollBehavior,
+                actions = {
+                    TextButton(
+                        onClick = { viewModel.clearFinished() },
+                        enabled = items.any { it.transfer.state !in ACTIVE_STATES },
+                    ) {
+                        Text(stringResource(R.string.tr_clear_history))
+                    }
+                },
             )
         },
     ) { padding ->
-        if (items.isEmpty()) {
-            Box(Modifier.padding(padding)) {
-                EmptyState(
-                    icon = Icons.Rounded.SwapVert,
-                    title = stringResource(R.string.transfers_empty_title),
-                    message = stringResource(R.string.transfers_empty_message),
-                )
-            }
-        } else {
-            val active = items.filter { it.transfer.state in ACTIVE_STATES }
-            val done = items.filterNot { it.transfer.state in ACTIVE_STATES }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                verticalArrangement = Arrangement.spacedBy(Spacing.x2),
-            ) {
-                if (active.isNotEmpty()) {
-                    item { GroupHeader(stringResource(R.string.transfers_group_active)) }
-                    items(active, key = { it.transfer.id }) { TransferRow(it, viewModel) }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            FilterTabs(
+                allCount = items.size,
+                activeCount = items.count { it.transfer.state in ACTIVE_STATES },
+                doneCount = items.count { it.transfer.state !in ACTIVE_STATES },
+                selected = activeFilter,
+                onSelect = { filter = it.name },
+            )
+            val filtered =
+                when (activeFilter) {
+                    TransferFilter.ALL -> items
+                    TransferFilter.ACTIVE -> items.filter { it.transfer.state in ACTIVE_STATES }
+                    TransferFilter.DONE -> items.filter { it.transfer.state !in ACTIVE_STATES }
                 }
-                if (done.isNotEmpty()) {
-                    item { GroupHeader(stringResource(R.string.transfers_group_done)) }
-                    items(done, key = { it.transfer.id }) { TransferRow(it, viewModel) }
+            if (filtered.isEmpty()) {
+                Box(Modifier.weight(1f)) {
+                    EmptyState(
+                        icon = Icons.Rounded.SwapVert,
+                        title = stringResource(R.string.transfers_empty_title),
+                        message = stringResource(R.string.transfers_empty_message),
+                    )
                 }
-                item { Spacer(Modifier.height(Spacing.x2)) }
+            } else {
+                TransferList(filtered, viewModel, Modifier.weight(1f))
             }
         }
     }
 }
 
-private val ACTIVE_STATES =
-    setOf(TransferState.QUEUED, TransferState.RUNNING, TransferState.PAUSED)
+private enum class TransferFilter { ALL, ACTIVE, DONE }
 
 @Composable
-private fun GroupHeader(title: String) {
-    Text(
-        title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = Spacing.x4, top = Spacing.x3, bottom = Spacing.x1),
-    )
+private fun FilterTabs(
+    allCount: Int,
+    activeCount: Int,
+    doneCount: Int,
+    selected: TransferFilter,
+    onSelect: (TransferFilter) -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.x2),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.x4, vertical = Spacing.x1),
+    ) {
+        FilterTab(stringResource(R.string.tr_filter_all, allCount), selected == TransferFilter.ALL) {
+            onSelect(TransferFilter.ALL)
+        }
+        FilterTab(stringResource(R.string.tr_filter_active) + " ($activeCount)", selected == TransferFilter.ACTIVE) {
+            onSelect(TransferFilter.ACTIVE)
+        }
+        FilterTab(stringResource(R.string.tr_filter_done) + " ($doneCount)", selected == TransferFilter.DONE) {
+            onSelect(TransferFilter.DONE)
+        }
+    }
+}
+
+@Composable
+private fun FilterTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier =
+            Modifier
+                .clip(CircleShape)
+                .background(
+                    if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                )
+                .clickable(onClick = onClick)
+                .padding(horizontal = Spacing.x3, vertical = Spacing.x1 + 2.dp),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color =
+                if (selected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+        )
+    }
+}
+
+@Composable
+private fun TransferList(
+    items: List<TransferUiItem>,
+    viewModel: TransfersViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val active = items.filter { it.transfer.state in ACTIVE_STATES }
+    val doneToday =
+        items.filter {
+            it.transfer.state == TransferState.DONE && it.transfer.updatedAt >= startOfTodayMillis()
+        }
+    val doneEarlier =
+        items.filter {
+            it.transfer.state !in ACTIVE_STATES &&
+                (it.transfer.state != TransferState.DONE || it.transfer.updatedAt < startOfTodayMillis())
+        }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.x2),
+    ) {
+        if (active.isNotEmpty()) {
+            item(key = "h-active") { GroupHeader(stringResource(R.string.tr_filter_active)) }
+            items(active, key = { it.transfer.id }) { TransferRow(it, viewModel) }
+        }
+        if (doneToday.isNotEmpty()) {
+            val todayBytes = doneToday.sumOf { it.transfer.bytesTotal }
+            item(key = "h-done-today") {
+                GroupHeader(
+                    stringResource(R.string.tr_done_today),
+                    trailing = FileUtils.formatBytes(todayBytes),
+                )
+            }
+            items(doneToday, key = { it.transfer.id }) { TransferRow(it, viewModel) }
+        }
+        if (doneEarlier.isNotEmpty()) {
+            item(key = "h-done-earlier") { GroupHeader(stringResource(R.string.tr_filter_done)) }
+            items(doneEarlier, key = { it.transfer.id }) { TransferRow(it, viewModel) }
+        }
+        item { Spacer(Modifier.height(Spacing.x8)) }
+    }
+}
+
+@Composable
+private fun GroupHeader(
+    title: String,
+    trailing: String? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.x4, end = Spacing.x4, top = Spacing.x3, bottom = Spacing.x1),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                trailing,
+                style = TgTextStyles.monoSm,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable
@@ -144,10 +277,29 @@ private fun TransferRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     item.nodeName,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.height(Spacing.x1))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${FileUtils.formatBytes(t.bytesDone)} / ${FileUtils.formatBytes(t.bytesTotal)}",
+                        style = TgTextStyles.monoSm,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (t.state == TransferState.DONE) {
+                        Spacer(Modifier.width(Spacing.x2))
+                        DoneChip()
+                    } else {
+                        Spacer(Modifier.width(Spacing.x2))
+                        Text(
+                            stateLabel(t.state),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = stateColor(t.state),
+                        )
+                    }
+                }
                 if (t.state in ACTIVE_STATES) {
                     Spacer(Modifier.height(Spacing.x2))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -158,28 +310,40 @@ private fun TransferRow(
                         Spacer(Modifier.width(Spacing.x2))
                         Text(
                             stringResource(R.string.tr_percent, (progress * 100).toInt()),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = TgTextStyles.monoSm,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                Spacer(Modifier.height(Spacing.x1))
-                Row {
-                    Text(
-                        "${FileUtils.formatBytes(t.bytesDone)} / ${FileUtils.formatBytes(t.bytesTotal)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.width(Spacing.x2))
-                    Text(
-                        stateLabel(t.state),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = stateColor(t.state),
-                    )
-                }
             }
             TransferActions(t.state, t.id, viewModel)
         }
+    }
+}
+
+/** Chip "✓ Xong" theo thiết kế Stitch. */
+@Composable
+private fun DoneChip() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .padding(horizontal = Spacing.x2, vertical = 2.dp),
+    ) {
+        Icon(
+            Icons.Rounded.Check,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(12.dp),
+        )
+        Spacer(Modifier.width(2.dp))
+        Text(
+            stringResource(R.string.tr_state_done),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }
 

@@ -1,13 +1,11 @@
 package com.tgvault.app.navigation
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -19,6 +17,7 @@ import com.tgvault.app.core.designsystem.MotionConfig
 import com.tgvault.app.core.designsystem.MotionSpecs
 import com.tgvault.app.core.designsystem.currentMotionConfig
 import com.tgvault.app.core.util.FileUtils
+import com.tgvault.app.feature.dashboard.DashboardScreen
 import com.tgvault.app.feature.files.FilesScreen
 import com.tgvault.app.feature.preview.PlayerScreen
 import com.tgvault.app.feature.preview.PreviewScreen
@@ -27,8 +26,8 @@ import com.tgvault.app.feature.transfers.TransfersScreen
 import com.tgvault.app.feature.trash.TrashScreen
 
 /**
- * Điều hướng chính (SPEC §15.3): 3 tab; NavigationSuiteScaffold tự thích ứng
- * NavigationBar (compact) / NavigationRail (màn hình rộng ≥ 600 dp).
+ * Điều hướng chính (TeleVault redesign 2026-12): 5 tab với bottom dock "liquid glass"
+ * nổi ([GlassNavDock]); màn mặc định là Tổng quan (dashboard).
  * Chuyển tab: fade-through (SPEC §15.4) qua MotionSpecs.
  */
 @Composable
@@ -38,36 +37,23 @@ fun TgVaultNavHost() {
     val currentRoute = backStackEntry?.destination?.route
     val motion = currentMotionConfig()
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            TopLevelDestination.entries.forEach { destination ->
-                item(
-                    selected = currentRoute == destination.route,
-                    onClick = {
-                        navController.navigate(destination.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = stringResource(destination.labelRes),
-                        )
-                    },
-                    label = { Text(stringResource(destination.labelRes)) },
-                )
-            }
-        },
-    ) {
+    // Chỉ hiện dock ở màn tab gốc; màn Player/Preview chiếm toàn màn hình
+    val showDock = TopLevelDestination.entries.any { it.route == currentRoute }
+
+    Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
-            startDestination = TopLevelDestination.FILES.route,
+            startDestination = TopLevelDestination.DASHBOARD.route,
             modifier = Modifier.fillMaxSize(),
             enterTransition = { MotionSpecs.fadeIn(motion, MotionConfig.DURATION_NAV) },
             exitTransition = { MotionSpecs.fadeOut(motion, MotionConfig.DURATION_NAV) },
         ) {
+            composable(TopLevelDestination.DASHBOARD.route) {
+                DashboardScreen(
+                    onOpenFiles = { navController.navigate(TopLevelDestination.FILES.route) },
+                    onOpenTransfers = { navController.navigate(TopLevelDestination.TRANSFERS.route) },
+                )
+            }
             composable(TopLevelDestination.FILES.route) {
                 FilesScreen(
                     onOpenFile = { node ->
@@ -94,6 +80,20 @@ fun TgVaultNavHost() {
             composable(TopLevelDestination.TRASH.route) { TrashScreen() }
             composable(TopLevelDestination.TRANSFERS.route) { TransfersScreen() }
             composable(TopLevelDestination.SETTINGS.route) { SettingsScreen() }
+        }
+
+        if (showDock) {
+            GlassNavDock(
+                currentRoute = currentRoute,
+                onSelect = { dest ->
+                    navController.navigate(dest.route) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }

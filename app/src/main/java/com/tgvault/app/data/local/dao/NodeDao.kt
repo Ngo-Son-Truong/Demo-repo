@@ -136,7 +136,28 @@ interface NodeDao {
 
     @Query("SELECT COUNT(*) FROM nodes")
     suspend fun countAll(): Long
+
+    // --- Dashboard (TeleVault redesign): phân loại tệp + thống kê thư mục ---
+
+    /** Dung lượng theo mimeType của mọi tệp chưa xoá — dashboard gom nhóm Ảnh/Video/... */
+    @Query("SELECT mimeType, sizeBytes FROM nodes WHERE type = 'FILE' AND trashedAt IS NULL")
+    fun observeFileSizesByMime(): Flow<List<FileMimeSizeTuple>>
+
+    /** Số con + tổng dung lượng TRỰC TIẾP của mỗi thư mục — hiển thị "18 tệp · 4,2 GB". */
+    @Query(
+        """
+        SELECT parentId AS folderId, COUNT(*) AS childCount, COALESCE(SUM(sizeBytes), 0) AS totalBytes
+        FROM nodes WHERE trashedAt IS NULL AND parentId IS NOT NULL GROUP BY parentId
+        """,
+    )
+    fun observeFolderStats(): Flow<List<FolderStatTuple>>
 }
 
 /** Projection cho thống kê. */
 data class FileStatsTuple(val fileCount: Long, val totalBytes: Long)
+
+/** Projection dung lượng theo mime. */
+data class FileMimeSizeTuple(val mimeType: String?, val sizeBytes: Long)
+
+/** Projection thống kê con trực tiếp của thư mục. */
+data class FolderStatTuple(val folderId: String, val childCount: Long, val totalBytes: Long)

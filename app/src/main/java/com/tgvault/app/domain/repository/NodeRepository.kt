@@ -71,4 +71,10 @@ interface NodeRepository {
     suspend fun purgeExpiredTrash(olderThanMillis: Long): Int
 
     fun observeStorageStats(): Flow<StorageStats>
+
+    /** Dung lượng mọi tệp (chưa xoá) kèm mimeType — dashboard phân loại (TeleVault redesign). */
+    fun observeFileSizesByMime(): Flow<List<com.tgvault.app.domain.model.MimeSize>>
+
+    /** Thống kê con trực tiếp theo folderId — hiển thị "n tệp · x GB" ở danh sách thư mục. */
+    fun observeFolderStats(): Flow<Map<String, com.tgvault.app.domain.model.FolderStat>>
 }

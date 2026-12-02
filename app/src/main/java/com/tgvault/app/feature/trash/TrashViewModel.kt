@@ -48,4 +48,16 @@ class TrashViewModel
                     .onFailure { Timber.w(it, "xoá vĩnh viễn ${node.id} thất bại") }
             }
         }
+
+        /** Dọn sạch: xoá vĩnh viễn mọi mục trong thùng rác (nút header — TeleVault redesign). */
+        fun emptyTrash() {
+            val roots = _uiState.value.roots
+            if (roots.isEmpty()) return
+            viewModelScope.launch {
+                roots.forEach { node ->
+                    runCatching { nodeRepository.deletePermanently(node.id) }
+                        .onFailure { Timber.w(it, "dọn rác: ${node.id} thất bại") }
+                }
+            }
+        }
     }

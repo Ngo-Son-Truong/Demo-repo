@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.tgvault.app.core.common.NameNormalizer
 import com.tgvault.app.core.util.FileUtils
 import com.tgvault.app.data.transfer.TransferScheduler
+import com.tgvault.app.domain.model.FolderStat
 import com.tgvault.app.domain.model.Node
 import com.tgvault.app.domain.model.NodeSort
 import com.tgvault.app.domain.model.NodeSortField
@@ -31,6 +32,8 @@ import javax.inject.Inject
 
 data class FilesUiState(
     val parentId: String? = null,
+    /** Mã hoá E2E đang bật — hiển thị chip E2E trên header. */
+    val encryptionEnabled: Boolean = false,
     val breadcrumbs: List<Node> = emptyList(),
     val sort: NodeSort = NodeSort(),
     val query: String = "",
@@ -38,6 +41,8 @@ data class FilesUiState(
     val nodes: List<Node> = emptyList(),
     /** Khi đang tìm kiếm: nodeId → đường dẫn thư mục cha ("/a/b") — M9-4. */
     val searchPaths: Map<String, String> = emptyMap(),
+    /** Thống kê con trực tiếp theo folderId — phụ đề "n mục · x GB" ở hàng thư mục. */
+    val folderStats: Map<String, FolderStat> = emptyMap(),
     val error: String? = null,
 )
 
@@ -49,6 +54,7 @@ class FilesViewModel
         private val nodeRepository: NodeRepository,
         private val transferRepository: TransferRepository,
         private val transferScheduler: TransferScheduler,
+        configRepository: com.tgvault.app.domain.repository.ConfigRepository,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(FilesUiState())
 
@@ -65,7 +71,9 @@ class FilesViewModel
                         nodeRepository.observeChildren(s.parentId, s.sort)
                     }
                 },
-            ) { s, nodes ->
+                nodeRepository.observeFolderStats(),
+                configRepository.config,
+            ) { s, nodes, folderStats, config ->
                 val paths =
                     if (s.searching) {
                         val byId = nodes.associateBy { it.id }
@@ -73,7 +81,12 @@ class FilesViewModel
                     } else {
                         emptyMap()
                     }
-                s.copy(nodes = nodes, searchPaths = paths)
+                s.copy(
+                    nodes = nodes,
+                    searchPaths = paths,
+                    folderStats = folderStats,
+                    encryptionEnabled = config.encryptionEnabled,
+                )
             }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FilesUiState())
 
