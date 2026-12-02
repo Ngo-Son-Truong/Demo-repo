@@ -179,8 +179,9 @@ class UpdateChecker
             }
 
         companion object {
+            /** Numeric GitHub repository ID survives owner/name changes (unlike /repos/{owner}/{repo}). */
             const val DEFAULT_RELEASES_BASE_URL =
-                "https://api.github.com/repos/Ngo-Son-Truong/TgVault"
+                "https://api.github.com/repositories/1436856939"
 
             /** Beta nhìn 10 release gần nhất để bỏ qua các release không có APK. */
             private const val BETA_LIST_LIMIT = 10
