@@ -215,10 +215,8 @@
     <string name="donate_section_title">Support the author</string>
     <string name="donate_description">Choose a payment method to support the continued development of TgVault.</string>
     <string name="donate_mbbank">MBBank</string>
-    <string name="donate_momo">MoMo</string>
     <string name="donate_qr_title">Support via %1$s</string>
     <string name="donate_mbbank_qr_desc">Scan this MBBank VietQR code in your banking app to transfer.</string>
-    <string name="donate_momo_qr_desc">Scan this MoMo QR code in the MoMo app to support the author.</string>
     <string name="donate_thanks">Thank you for supporting independent development.</string>
     <string name="action_close">Close</string>
     <string name="preview_image_title">Image preview</string>

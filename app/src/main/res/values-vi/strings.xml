@@ -215,10 +215,8 @@
     <string name="donate_section_title">Ủng hộ tác giả</string>
     <string name="donate_description">Chọn phương thức thanh toán để ủng hộ TgVault tiếp tục phát triển.</string>
     <string name="donate_mbbank">MBBank</string>
-    <string name="donate_momo">MoMo</string>
     <string name="donate_qr_title">Ủng hộ qua %1$s</string>
     <string name="donate_mbbank_qr_desc">Quét mã VietQR MBBank bằng ứng dụng ngân hàng để chuyển khoản.</string>
-    <string name="donate_momo_qr_desc">Quét mã MoMo bằng ứng dụng MoMo để ủng hộ tác giả.</string>
     <string name="donate_thanks">Cảm ơn bạn đã ủng hộ tác giả phát triển ứng dụng.</string>
     <string name="action_close">Đóng</string>
     <string name="preview_image_title">Xem trước ảnh</string>
