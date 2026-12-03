@@ -3,10 +3,10 @@ package com.tgvault.app.feature.files
 import androidx.lifecycle.SavedStateHandle
 import com.tgvault.app.data.transfer.TransferScheduler
 import com.tgvault.app.domain.model.DriveConfig
+import com.tgvault.app.domain.model.NodeSort
 import com.tgvault.app.domain.repository.ConfigRepository
 import com.tgvault.app.domain.repository.NodeRepository
 import com.tgvault.app.domain.repository.TransferRepository
-import io.mockk.any
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -47,9 +47,8 @@ class FilesViewModelTest {
     fun `search button opens query field and blank query stays active`() =
         runTest(mainDispatcher) {
             val nodeRepository = mockk<NodeRepository>()
-            every { nodeRepository.observeChildren(any(), any()) } returns flowOf(emptyList())
-            every { nodeRepository.observeAllFiles(any()) } returns flowOf(emptyList())
-            every { nodeRepository.searchByName(any()) } returns flowOf(emptyList())
+            every { nodeRepository.observeChildren(null, NodeSort()) } returns flowOf(emptyList())
+            every { nodeRepository.searchByName("report") } returns flowOf(emptyList())
             every { nodeRepository.observeFolderStats() } returns flowOf(emptyMap())
             val configRepository = mockk<ConfigRepository>()
             every { configRepository.config } returns flowOf(DriveConfig.DEFAULT)
