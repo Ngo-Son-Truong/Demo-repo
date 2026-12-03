@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -163,22 +164,18 @@ class RootViewModel
 
         init {
             viewModelScope.launch {
-                // Chờ onboarding xong + gateway sẵn sàng rồi mới hỏi Telegram
-                configRepository.config.collect { cfg ->
-                    if (cfg.onboardingDone && cfg.chatId != null) {
-                        delay(2_000)
-                        runCatching {
-                            val cloud = indexBackupManager.cloudRevision()
-                            if (cloud != null && cloud > cfg.localRevision) {
-                                Timber.i("phát hiện bản sao lưu cloud mới hơn: r$cloud > r${cfg.localRevision}")
-                                _cloudNewerRevision.value = cloud
-                            }
-                        }.onFailure { Timber.w(it, "kiểm tra cloud revision thất bại") }
-                        // Cập nhật trong app: kiểm tra GitHub Releases một lần khi mở
-                        checkForUpdate()
-                        return@collect // kiểm tra MỘT lần sau khi sẵn sàng
+                // Chờ onboarding xong + channel sẵn sàng; first() đảm bảo chỉ chạy một lần
+                // cho mỗi lần mở app, thay vì gọi lại mỗi khi bất kỳ cấu hình nào đổi.
+                val cfg = configRepository.config.first { it.onboardingDone && it.chatId != null }
+                delay(2_000)
+                runCatching {
+                    val cloud = indexBackupManager.cloudRevision()
+                    if (cloud != null && cloud > cfg.localRevision) {
+                        Timber.i("phát hiện bản sao lưu cloud mới hơn: r$cloud > r${cfg.localRevision}")
+                        _cloudNewerRevision.value = cloud
                     }
-                }
+                }.onFailure { Timber.w(it, "kiểm tra cloud revision thất bại") }
+                checkForUpdate()
             }
         }
 

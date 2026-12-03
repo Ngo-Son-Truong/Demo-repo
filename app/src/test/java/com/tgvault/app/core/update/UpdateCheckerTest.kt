@@ -61,6 +61,9 @@ class UpdateCheckerTest {
             assertEquals("99.0.0", info?.versionName)
             assertEquals("https://example.com/app.apk", info?.apkUrl)
             assertEquals(123456L, info?.sizeBytes)
+            val request = server.takeRequest()
+            assertTrue(request.getHeader("User-Agent").orEmpty().startsWith("TgVault-Android/"))
+            assertEquals("2022-11-28", request.getHeader("X-GitHub-Api-Version"))
         }
 
     @Test

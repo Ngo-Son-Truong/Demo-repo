@@ -92,9 +92,19 @@ class UpdateChecker
                     .Builder()
                     .url(url)
                     .header("Accept", "application/vnd.github+json")
+                    .header("X-GitHub-Api-Version", "2022-11-28")
+                    .header(
+                        "User-Agent",
+                        "TgVault-Android/${BuildConfig.VERSION_NAME} (https://github.com/Ngo-Son-Truong/TgVault)",
+                    )
                     .build()
             return client.newCall(request).execute().use { resp ->
-                if (!resp.isSuccessful) throw java.io.IOException("releases API HTTP ${resp.code}")
+                if (!resp.isSuccessful) {
+                    val remaining = resp.header("X-RateLimit-Remaining") ?: "unknown"
+                    throw java.io.IOException(
+                        "GitHub releases API HTTP ${resp.code} (rate limit remaining: $remaining)",
+                    )
+                }
                 val body = resp.body?.string() ?: throw java.io.IOException("releases API body rỗng")
                 when (channel) {
                     Channel.STABLE -> parseRelease(body)

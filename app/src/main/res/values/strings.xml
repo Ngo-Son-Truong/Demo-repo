@@ -192,7 +192,7 @@
     <string name="set_update_check">Check for updates</string>
     <string name="set_update_current">Current version: %1$s</string>
     <string name="set_update_latest">You\u2019re on the latest version</string>
-    <string name="set_update_failed">Couldn\u2019t check for updates — check your connection</string>
+    <string name="set_update_failed">Couldn\u2019t check for updates — check your connection or try again later</string>
     <string name="set_tdlib">Video acceleration (MTProto)</string>
     <string name="set_tdlib_hint">Streams videos directly from Telegram datacenters via MTProto (TDLib) instead of the Bot API — much faster. Get API ID and API Hash at my.telegram.org → API development tools.</string>
     <string name="set_tdlib_api_id">API ID</string>
