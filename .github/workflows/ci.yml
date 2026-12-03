@@ -41,6 +41,21 @@ jobs:
             echo "không có gì cần format"
           fi
 
+      # api_id/api_hash MTProto từ GitHub Secrets → local.properties → BuildConfig
+      # (app bật MTProto ngay khi cài; ConfigRepositoryImpl dùng làm mặc định).
+      # KHÔNG in/echo giá trị — chỉ ghi nhận có hay không.
+      - name: Chuẩn bị MTProto credentials (API_ID + API_HASH từ Secrets)
+        env:
+          TG_API_ID: ${{ secrets.API_ID }}
+          TG_API_HASH: ${{ secrets.API_HASH }}
+        run: |
+          if [ -n "$TG_API_ID" ] && [ -n "$TG_API_HASH" ]; then
+            printf 'tgvault.tdlibApiId=%s\ntgvault.tdlibApiHash=%s\n' "$TG_API_ID" "$TG_API_HASH" >> local.properties
+            echo "MTProto credentials: có trong Secrets (giá trị không hiển thị)"
+          else
+            echo "MTProto credentials: thiếu secrets API_ID/API_HASH — BuildConfig để rỗng"
+          fi
+
       # Redirect thẳng vào file (KHÔNG pipe qua tee — pipefail che mất exit code).
       # Tách từng bước để biết chính xác bước nào hỏng.
       - name: ktlintCheck
@@ -61,7 +76,8 @@ jobs:
           TG_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
         run: |
           if [ -n "$TG_BOT_TOKEN" ] && [ -n "$TG_CHANNEL_ID" ]; then
-            printf 'tgvault.botToken=%s\ntgvault.chatId=%s\n' "$TG_BOT_TOKEN" "$TG_CHANNEL_ID" > local.properties
+            # >> (không phải >) — không xoá dòng MTProto credentials đã ghi ở bước trên
+            printf 'tgvault.botToken=%s\ntgvault.chatId=%s\n' "$TG_BOT_TOKEN" "$TG_CHANNEL_ID" >> local.properties
             echo "TELEGRAM_LIVE=1" >> "$GITHUB_ENV"
           else
             echo "thiếu secrets TELEGRAM_BOT_TOKEN/TELEGRAM_CHANNEL_ID — bỏ qua live test"
@@ -76,6 +92,25 @@ jobs:
 
       - name: assembleDebug
         run: ./gradlew --stacktrace assembleDebug > /tmp/step-output.log 2>&1
+
+      # Xác minh END-TO-END: BuildConfig trong APK phải mang api_id từ Secrets
+      # (chỉ đối chiếu, KHÔNG in giá trị ra log).
+      - name: Xác minh BuildConfig đã nhúng MTProto credentials
+        env:
+          TG_API_ID: ${{ secrets.API_ID }}
+        run: |
+          BC=$(grep -rl "TDLIB_API_ID" app/build/generated --include=BuildConfig.java 2>/dev/null | head -1)
+          if [ -z "$TG_API_ID" ]; then
+            echo "secrets API_ID trống — bỏ qua bước xác minh"
+          elif [ -z "$BC" ]; then
+            echo "::error::Không tìm thấy BuildConfig.java — mất bước buildConfigField?"
+            exit 1
+          elif grep -q "TDLIB_API_ID = ${TG_API_ID};" "$BC" && grep -q 'TDLIB_API_HASH = ".\+"' "$BC"; then
+            echo "BuildConfig khớp Secrets API_ID/API_HASH (giá trị không hiển thị)"
+          else
+            echo "::error::BuildConfig không chứa credentials từ Secrets (kiểm tra bước local.properties)"
+            exit 1
+          fi
 
       # Chạy DÙ THÀNH CÔNG HAY THẤT BẠI: gói log + APK + báo cáo
       - name: Gói kết quả build
@@ -222,6 +257,22 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # api_id/api_hash MTProto từ Secrets → local.properties → BuildConfig trong APK
+      # phát hành (cùng nguồn với job verify). KHÔNG in/echo giá trị.
+      - name: Chuẩn bị MTProto credentials cho APK phát hành
+        env:
+          TG_API_ID: ${{ secrets.API_ID }}
+          TG_API_HASH: ${{ secrets.API_HASH }}
+        run: |
+          if [ -n "$TG_API_ID" ] && [ -n "$TG_API_HASH" ]; then
+            printf 'tgvault.tdlibApiId=%s\ntgvault.tdlibApiHash=%s\n' "$TG_API_ID" "$TG_API_HASH" >> local.properties
+            echo "MTProto credentials: có trong Secrets (giá trị không hiển thị)"
+            echo "TDLIB_NOTE=MTProto: api_id/api_hash từ Secrets đã nhúng vào APK → bật sẵn khi cài." >> "$GITHUB_ENV"
+          else
+            echo "MTProto credentials: thiếu secrets API_ID/API_HASH — BuildConfig để rỗng"
+            echo "TDLIB_NOTE=MTProto: thiếu Secrets API_ID/API_HASH → chưa nhúng vào APK." >> "$GITHUB_ENV"
+          fi
+
       # M10-7: khoá ký THẬT đọc từ GitHub Secrets (chủ dự án tự tạo — xem
       # docs/RELEASE_CHECKLIST.md). Chưa cấu hình → fallback khoá debug demo
       # (fork/CI vẫn chạy, release notes ghi rõ "demo key").
@@ -276,5 +327,5 @@ jobs:
             --target "${{ github.sha }}" \
             --prerelease \
             --title "TgVault v${VERSION} (beta)" \
-            --notes "Bản BETA tự động từ commit ${{ github.sha }} (release + R8). Ký: ${SIGNING_NOTE}. App ở kênh Beta sẽ thấy ngay (Cài đặt → Cập nhật → Beta). Test ổn → promote: gh release edit v${VERSION} --prerelease=false --latest để kênh Chính thức nhận." \
+            --notes "Bản BETA tự động từ commit ${{ github.sha }} (release + R8). Ký: ${SIGNING_NOTE}. ${TDLIB_NOTE} App ở kênh Beta sẽ thấy ngay (Cài đặt → Cập nhật → Beta). Test ổn → promote: gh release edit v${VERSION} --prerelease=false --latest để kênh Chính thức nhận." \
             "$APK"

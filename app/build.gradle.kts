@@ -13,6 +13,27 @@ plugins {
     alias(libs.plugins.detekt)
 }
 
+// local.properties (KHÔNG commit; CI ghi từ GitHub Secrets, không in giá trị ra log):
+//  - tgvault.botToken / tgvault.chatId → chỉ bộ test Telegram thật (KHÔNG vào APK)
+//  - tgvault.tdlibApiId / tgvault.tdlibApiHash → BuildConfig (api_id/api_hash MTProto —
+//    chuẩn mọi client Telegram đều embed trong APK) để app bật MTProto ngay khi cài
+val localProps = Properties()
+val localPropsFile = rootProject.file("local.properties")
+if (localPropsFile.exists()) {
+    localPropsFile.inputStream().use { localProps.load(it) }
+}
+
+/** Escape giá trị cho buildConfigField kiểu String (value gắn nguyên văn vào BuildConfig.java). */
+fun String?.asBuildConfigString(): String {
+    val escaped =
+        this.orEmpty()
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+    return "\"$escaped\""
+}
+
 android {
     namespace = "com.tgvault.app"
     compileSdk = 36
@@ -28,6 +49,19 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // M10-4: app chỉ ship en + vi → loại tài nguyên locale thừa từ thư viện (nhỏ APK hơn)
         resourceConfigurations += setOf("en", "vi")
+        // MTProto (TDLib): api_id/api_hash từ local.properties (CI: Secrets API_ID/API_HASH).
+        // ConfigRepositoryImpl dùng làm mặc định khi user chưa nhập trong Cài đặt.
+        // KHÔNG log/echo giá trị ở bất kỳ đâu.
+        buildConfigField(
+            "int",
+            "TDLIB_API_ID",
+            localProps.getProperty("tgvault.tdlibApiId")?.trim()?.toIntOrNull()?.toString() ?: "0",
+        )
+        buildConfigField(
+            "String",
+            "TDLIB_API_HASH",
+            localProps.getProperty("tgvault.tdlibApiHash")?.trim().asBuildConfigString(),
+        )
     }
 
     signingConfigs {
@@ -152,14 +186,6 @@ detekt {
 
 tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
     jvmTarget = "17"
-}
-
-// Bộ test Telegram thật (PLAN M1-7): bật bằng -PrunTelegramLive=true,
-// token/channel đọc từ local.properties (KHÔNG commit, KHÔNG đưa vào BuildConfig/APK)
-val localProps = Properties()
-val localPropsFile = rootProject.file("local.properties")
-if (localPropsFile.exists()) {
-    localPropsFile.inputStream().use { localProps.load(it) }
 }
 
 // Robolectric mặc định tải android-all từ Maven LÚC CHẠY TEST → hay flake trên CI.

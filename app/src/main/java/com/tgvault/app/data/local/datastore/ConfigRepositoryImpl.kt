@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.tgvault.app.BuildConfig
 import com.tgvault.app.domain.model.ChunkRules
 import com.tgvault.app.domain.model.DriveConfig
 import com.tgvault.app.domain.model.ThemeMode
@@ -179,8 +180,15 @@ class ConfigRepositoryImpl
             }
         }
 
-        private fun Preferences.toConfig(): DriveConfig =
-            DriveConfig(
+        private fun Preferences.toConfig(): DriveConfig {
+            // MTProto: giá trị user lưu trong Cài đặt luôn thắng; chưa lưu gì thì dùng
+            // api_id/api_hash nhúng sẵn trong BuildConfig (CI ghi từ GitHub Secrets) →
+            // app bật MTProto ngay sau khi cài, không phải nhập tay.
+            val buildApiId = BuildConfig.TDLIB_API_ID.takeIf { it > 0 }
+            val buildApiHash = BuildConfig.TDLIB_API_HASH.takeIf { it.isNotBlank() }
+            val tdlibApiId = this[Keys.TDLIB_API_ID] ?: buildApiId
+            val tdlibApiHash = this[Keys.TDLIB_API_HASH]?.takeIf { it.isNotBlank() } ?: buildApiHash
+            return DriveConfig(
                 botUsername = this[Keys.BOT_USERNAME],
                 chatId = this[Keys.CHAT_ID],
                 chunkSizeBytes = this[Keys.CHUNK_SIZE_BYTES] ?: ChunkRules.DEFAULT_CHUNK_SIZE,
@@ -200,11 +208,13 @@ class ConfigRepositoryImpl
                 downloadTreeUri = this[Keys.DOWNLOAD_TREE_URI],
                 deviceId = this[Keys.DEVICE_ID].orEmpty(),
                 onboardingDone = this[Keys.ONBOARDING_DONE] ?: false,
-                tdlibApiId = this[Keys.TDLIB_API_ID],
-                tdlibApiHash = this[Keys.TDLIB_API_HASH],
-                tdlibEnabled = this[Keys.TDLIB_ENABLED] ?: false,
+                tdlibApiId = tdlibApiId,
+                tdlibApiHash = tdlibApiHash,
+                tdlibEnabled =
+                    this[Keys.TDLIB_ENABLED] ?: (tdlibApiId != null && !tdlibApiHash.isNullOrBlank()),
                 updateBetaChannel = this[Keys.UPDATE_BETA_CHANNEL] ?: false,
             )
+        }
 
         private companion object {
             const val MIN_CHUNK_SIZE = 64 * 1024
