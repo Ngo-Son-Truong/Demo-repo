@@ -36,9 +36,8 @@ class ThumbnailCacheTest {
     private val cryptoManager = mockk<CryptoManager>()
     private val context = RuntimeEnvironment.getApplication()
 
-    private fun cache(
-        tdFileClient: TdlFileClient = mockk(),
-    ): ThumbnailCache = ThumbnailCache(context, chunkDao, gatewayHolder, cryptoManager, tdFileClient)
+    private fun cache(tdFileClient: TdlFileClient = mockk()): ThumbnailCache =
+        ThumbnailCache(context, chunkDao, gatewayHolder, cryptoManager, tdFileClient)
 
     private fun node(
         id: String = "n1",

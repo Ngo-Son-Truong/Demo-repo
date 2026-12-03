@@ -118,7 +118,10 @@ class PreviewViewModel
         }
 
         /** Tải bản full thất bại: GIỮ thumbnail đang hiện (nếu có) thay vì xoá màn hình. */
-        private fun settleWithoutFull(node: Node, error: String) {
+        private fun settleWithoutFull(
+            node: Node,
+            error: String,
+        ) {
             val existing = _uiState.value.content
             _uiState.value =
                 if (existing != null) {

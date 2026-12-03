@@ -6,7 +6,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.tgvault.app.core.crypto.CryptoManager
 import com.tgvault.app.core.tdlib.TdlFileClient
-import com.tgvault.app.core.thumb.ThumbnailCache
 import com.tgvault.app.data.local.dao.ChunkDao
 import com.tgvault.app.data.local.entity.ChunkEntity
 import com.tgvault.app.data.remote.GatewayHolder
