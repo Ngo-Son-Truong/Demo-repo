@@ -165,7 +165,7 @@ class PreviewViewModelTest {
             coEvery { nodeRepository.getNode(node.id) } returns node
             val chunkDao = mockk<ChunkDao>()
             coEvery { chunkDao.forNode(node.id) } returns listOf(chunk)
-            val session = mockk<TdSession>()
+            val session = mockk<TdSession>(relaxed = true)
             coEvery { session.readyClient() } returns mockk(relaxed = true)
             val tdFileClient = mockk<TdlFileClient>()
             coEvery { tdFileClient.resolveRemoteFile("file-id") } returns pending
