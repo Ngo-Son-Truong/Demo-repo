@@ -483,11 +483,12 @@ class NodeStreamDataSource(
         val aad = com.tgvault.app.core.crypto.CryptoScheme.chunkAad(node.id, chunkIdx, node.chunkCount)
         val pipeOut = PipedOutputStream()
         val pipeIn = PipedInputStream(pipeOut, PIPE_BUFFER_BYTES)
+        val nodeCipher = checkNotNull(cipher) { "cipher bắt buộc cho chunk mã hoá" }
         val decryptError = java.util.concurrent.atomic.AtomicReference<Throwable?>()
         val decryptThread =
             thread(name = "tgvault-dec-$chunkIdx") {
                 try {
-                    cipher!!.newDecryptingStream(pipeIn, aad).use { dec -> dec.copyTo(sink) }
+                    nodeCipher.newDecryptingStream(pipeIn, aad).use { dec -> dec.copyTo(sink) }
                     sink.flush()
                 } catch (e: Throwable) {
                     decryptError.set(e)

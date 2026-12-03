@@ -72,10 +72,12 @@ class TransferWorker(
             deps.concurrency().withPermit(transfer.direction) {
                 engine.run(id)
             }
-            when (repo.getById(id)?.state) {
-                TransferState.DONE -> notifier.notifyDone(repo.getById(id)!!)
-                TransferState.FAILED -> notifier.notifyError(repo.getById(id)!!)
-                else -> Unit // PAUSED/CANCELLED: người dùng chủ động — không thông báo
+            repo.getById(id)?.let { completedTransfer ->
+                when (completedTransfer.state) {
+                    TransferState.DONE -> notifier.notifyDone(completedTransfer)
+                    TransferState.FAILED -> notifier.notifyError(completedTransfer)
+                    else -> Unit // PAUSED/CANCELLED: người dùng chủ động — không thông báo
+                }
             }
             Result.success()
         } catch (ce: CancellationException) {

@@ -119,7 +119,7 @@ fun PreviewScreen(
                             modifier = Modifier.padding(Spacing.x6),
                         )
                     }
-                state.content != null -> PreviewBody(state.content!!)
+                state.content != null -> state.content?.let { PreviewBody(it) }
             }
         }
     }

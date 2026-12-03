@@ -70,6 +70,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -152,7 +154,7 @@ fun FilesScreen(
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-                if (state.breadcrumbs.isNotEmpty() && !state.searching) {
+                if (state.breadcrumbs.isNotEmpty() && !state.hasSearchQuery) {
                     Breadcrumbs(state.breadcrumbs) { index ->
                         // index -1 = gốc; i = lên tới crumbs[i] (lùi size-1-i lần)
                         val steps = if (index < 0) state.breadcrumbs.size else state.breadcrumbs.size - 1 - index
@@ -161,17 +163,24 @@ fun FilesScreen(
                     HorizontalDivider()
                 }
                 if (state.nodes.isEmpty()) {
-                    EmptyState(
-                        icon = Icons.Rounded.CloudUpload,
-                        title = stringResource(R.string.files_empty_title),
-                        message = stringResource(R.string.files_empty_message),
-                        actionLabel = stringResource(R.string.files_upload),
-                        onAction = { pickLauncher.launch(arrayOf("*/*")) },
-                    )
+                    if (state.hasSearchQuery) {
+                        EmptyState(
+                            icon = Icons.Rounded.Search,
+                            title = stringResource(R.string.files_search_empty),
+                        )
+                    } else {
+                        EmptyState(
+                            icon = Icons.Rounded.CloudUpload,
+                            title = stringResource(R.string.files_empty_title),
+                            message = stringResource(R.string.files_empty_message),
+                            actionLabel = stringResource(R.string.files_upload),
+                            onAction = { pickLauncher.launch(arrayOf("*/*")) },
+                        )
+                    }
                 } else {
                     // Khi duyệt thường: nhóm "Thư mục (N)" trước rồi "Tệp (N)" (thiết kế Stitch);
                     // khi search: danh sách phẳng kèm đường dẫn.
-                    val folders = if (state.searching) emptyList() else state.nodes.filter { it.isFolder }
+                    val folders = if (state.hasSearchQuery) emptyList() else state.nodes.filter { it.isFolder }
                     val files = state.nodes.filter { !it.isFolder }
                     LazyColumn(modifier = Modifier.fillMaxSize()) {
                         if (folders.isNotEmpty()) {
@@ -313,6 +322,12 @@ private fun FilesTopAppBar(
     state: FilesUiState,
     viewModel: FilesViewModel,
 ) {
+    val searchFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(state.searching) {
+        if (state.searching) searchFocusRequester.requestFocus()
+    }
+
     TopAppBar(
         title = {
             if (state.searching) {
@@ -320,7 +335,7 @@ private fun FilesTopAppBar(
                     value = state.query,
                     onValueChange = viewModel::onQueryChange,
                     label = stringResource(R.string.files_search_hint),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester),
                 )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -349,10 +364,10 @@ private fun FilesTopAppBar(
         navigationIcon = {
             when {
                 state.searching ->
-                    IconButton(onClick = { viewModel.onQueryChange("") }) {
+                    IconButton(onClick = viewModel::closeSearch) {
                         Icon(
                             Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.desc_clear_search),
+                            contentDescription = stringResource(R.string.desc_close_search),
                         )
                     }
                 state.categoryFilter != null || state.breadcrumbs.isNotEmpty() ->
@@ -371,7 +386,7 @@ private fun FilesTopAppBar(
             ),
         actions = {
             if (!state.searching) {
-                IconButton(onClick = { viewModel.onQueryChange(" ") }) {
+                IconButton(onClick = viewModel::startSearch) {
                     Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.desc_search))
                 }
                 SortMenu(state.sort.field, state.sort.ascending, viewModel::setSort)

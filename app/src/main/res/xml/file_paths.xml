@@ -5,4 +5,3 @@
     <cache-path name="updates" path="updates/" />
     <files-path name="files" path="." />
 </paths>
-

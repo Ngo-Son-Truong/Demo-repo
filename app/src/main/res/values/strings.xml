@@ -77,7 +77,8 @@
     <string name="files_trash">Move to Trash</string>
     <string name="files_name_label">Name</string>
     <string name="files_search_hint">Search files</string>
-    <string name="desc_clear_search">Clear search</string>
+    <string name="files_search_empty">No files found</string>
+    <string name="desc_close_search">Close search</string>
     <string name="desc_search">Search</string>
     <string name="desc_sort">Sort</string>
     <string name="desc_more_actions">More actions</string>
@@ -121,7 +122,7 @@
     <string name="set_encryption_disable_body">Only files uploaded afterwards will be unencrypted. Files already encrypted stay encrypted and can still be opened.</string>
     <string name="set_encryption_wrong_pass">Incorrect passphrase</string>
     <string name="action_confirm">Confirm</string>
-    
+
     <!-- Khoá app (M7-5) -->
     <string name="lock_title">TgVault is locked</string>
     <string name="lock_pin_hint">PIN</string>

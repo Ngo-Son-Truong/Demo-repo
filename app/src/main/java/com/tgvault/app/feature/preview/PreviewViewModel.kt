@@ -81,15 +81,20 @@ class PreviewViewModel
                 }
                 _uiState.value = PreviewUiState(node = node, loading = true)
                 val content =
-                    withContext(Dispatchers.IO) {
-                        runCatching { loadContent(node) }.getOrElse {
-                            _uiState.value = PreviewUiState(node = node, loading = false, error = it.message ?: "load")
-                            null
-                        }
+                    try {
+                        withContext(Dispatchers.IO) { loadContent(node) }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        _uiState.value = PreviewUiState(node = node, loading = false, error = error.message ?: "load")
+                        return@launch
                     }
-                if (content != null) {
-                    _uiState.value = PreviewUiState(node = node, loading = false, content = content)
-                }
+                _uiState.value =
+                    if (content == null) {
+                        PreviewUiState(node = node, loading = false, error = "preview_unavailable")
+                    } else {
+                        PreviewUiState(node = node, loading = false, content = content)
+                    }
             }
         }
 
@@ -112,8 +117,10 @@ class PreviewViewModel
         private suspend fun allPlainBytes(node: Node): ByteArray? {
             val chunks = chunkDao.forNode(node.id).sortedBy { it.idx }
             val cipher = cipherForNode(node)
-            val out = ByteArrayOutputStream(node.sizeBytes.coerceAtMost(MAX_WHOLE_BYTES).toInt().coerceAtLeast(MIN_BUF))
-            var failed = chunks.isEmpty() || cipher == null
+            if (node.sizeBytes > MAX_WHOLE_BYTES) return null
+            val initialCapacity = node.sizeBytes.coerceAtMost(INITIAL_BUFFER_BYTES).toInt().coerceAtLeast(MIN_BUF)
+            val out = ByteArrayOutputStream(initialCapacity)
+            var failed = chunks.isEmpty() || (node.encrypted && cipher == null)
             var idx = 0
             while (!failed && idx < chunks.size) {
                 val plain = fetchChunkPlain(node, chunks[idx], cipher)
@@ -132,7 +139,7 @@ class PreviewViewModel
         private suspend fun headPlainBytes(node: Node): Pair<ByteArray, Boolean>? {
             val chunks = chunkDao.forNode(node.id).sortedBy { it.idx }
             val cipher = cipherForNode(node)
-            if (chunks.isEmpty() || cipher == null) return null
+            if (chunks.isEmpty() || (node.encrypted && cipher == null)) return null
             val out = ByteArrayOutputStream(TEXT_PREVIEW_BYTES + MIN_BUF)
             var truncated = false
             var failed = false
@@ -232,6 +239,7 @@ class PreviewViewModel
             private const val MAX_IMAGE_DIM = 2048
             private const val TEXT_PREVIEW_BYTES = 1 * 1024 * 1024
             private const val MAX_WHOLE_BYTES = 48L * 1024 * 1024
+            private const val INITIAL_BUFFER_BYTES = 256 * 1024L
             private const val MIN_BUF = 64 * 1024
         }
     }

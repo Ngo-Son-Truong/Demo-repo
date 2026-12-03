@@ -246,11 +246,12 @@ class TdStreamDataSource(
         chunkIdx: Int,
         path: String,
     ): RandomAccessFile {
-        if (currentChunkIdx == chunkIdx && currentReader != null) return currentReader!!
+        currentReader?.takeIf { currentChunkIdx == chunkIdx }?.let { return it }
         currentReader?.close()
-        currentReader = RandomAccessFile(java.io.File(path), "r")
-        currentChunkIdx = chunkIdx
-        return currentReader!!
+        return RandomAccessFile(java.io.File(path), "r").also {
+            currentReader = it
+            currentChunkIdx = chunkIdx
+        }
     }
 
     /** Đảm bảo chunk đang được TDLib tải (resolve remote id + startDownload + theo dõi). */

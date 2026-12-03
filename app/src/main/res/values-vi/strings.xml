@@ -77,7 +77,8 @@
     <string name="files_trash">Chuyển vào thùng rác</string>
     <string name="files_name_label">Tên</string>
     <string name="files_search_hint">Tìm tệp</string>
-    <string name="desc_clear_search">Xoá tìm kiếm</string>
+    <string name="files_search_empty">Không tìm thấy tệp</string>
+    <string name="desc_close_search">Đóng tìm kiếm</string>
     <string name="desc_search">Tìm kiếm</string>
     <string name="desc_sort">Sắp xếp</string>
     <string name="desc_more_actions">Thêm tuỳ chọn</string>
@@ -121,7 +122,7 @@
     <string name="set_encryption_disable_body">Chỉ các tệp upload sau đó không mã hoá. Tệp đã mã hoá vẫn mở được bình thường.</string>
     <string name="set_encryption_wrong_pass">Passphrase không đúng</string>
     <string name="action_confirm">Xác nhận</string>
-    
+
     <!-- Khoá app (M7-5) -->
     <string name="lock_title">TgVault đang khoá</string>
     <string name="lock_pin_hint">PIN</string>

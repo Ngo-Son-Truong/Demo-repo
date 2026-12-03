@@ -89,7 +89,9 @@ data class FilesUiState(
     /** Thống kê con trực tiếp theo folderId — phụ đề "n mục · x GB" ở hàng thư mục. */
     val folderStats: Map<String, FolderStat> = emptyMap(),
     val error: String? = null,
-)
+) {
+    val hasSearchQuery: Boolean get() = searching && query.isNotBlank()
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -113,7 +115,7 @@ class FilesViewModel
                 core,
                 core.flatMapLatest { s ->
                     when {
-                        s.searching && s.query.isNotBlank() ->
+                        s.hasSearchQuery ->
                             nodeRepository.searchByName(NameNormalizer.normalize(s.query))
                         s.categoryFilter != null -> nodeRepository.observeAllFiles(s.sort)
                         else -> nodeRepository.observeChildren(s.parentId, s.sort)
@@ -123,7 +125,7 @@ class FilesViewModel
                 configRepository.config,
             ) { s, nodes, folderStats, config ->
                 val paths =
-                    if (s.searching) {
+                    if (s.hasSearchQuery) {
                         val byId = nodes.associateBy { it.id }
                         nodes.associate { it.id to buildPathString(it, byId) }
                     } else {
@@ -197,8 +199,16 @@ class FilesViewModel
             savedStateHandle["category"] = null
         }
 
+        fun startSearch() {
+            _uiState.update { it.copy(searching = true, query = "") }
+        }
+
+        fun closeSearch() {
+            _uiState.update { it.copy(searching = false, query = "") }
+        }
+
         fun onQueryChange(value: String) {
-            _uiState.update { it.copy(query = value, searching = value.isNotBlank()) }
+            _uiState.update { it.copy(query = value, searching = true) }
         }
 
         fun setSort(

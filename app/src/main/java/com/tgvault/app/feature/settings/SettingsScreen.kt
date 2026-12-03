@@ -24,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Favorite
@@ -97,7 +96,7 @@ fun SettingsScreen(
         ),
 ) {
     val config by viewModel.config.collectAsStateWithLifecycle()
-    var donationMethod by remember { mutableStateOf<DonationMethod?>(null) }
+    var showMbbankQr by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.fillMaxSize().liquidBackdrop().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -152,7 +151,7 @@ fun SettingsScreen(
                 UpdateSection(rootViewModel, viewModel, config)
             }
             SettingsCard(Icons.Rounded.Favorite, R.string.donate_section_title) {
-                DonationSection(onSelect = { donationMethod = it })
+                DonationSection(onSelect = { showMbbankQr = true })
             }
             SettingsCard(Icons.Rounded.Info, R.string.set_about) {
                 AboutSection()
@@ -160,8 +159,8 @@ fun SettingsScreen(
         }
     }
 
-    donationMethod?.let { method ->
-        DonationQrDialog(method = method, onDismiss = { donationMethod = null })
+    if (showMbbankQr) {
+        DonationQrDialog(onDismiss = { showMbbankQr = false })
     }
 }
 
@@ -934,51 +933,23 @@ private fun PassphraseDialog(
 
 // ---------------- Ủng hộ tác giả ----------------
 
-private enum class DonationMethod { MBBANK, MOMO }
-
 @Composable
-private fun DonationSection(onSelect: (DonationMethod) -> Unit) {
+private fun DonationSection(onSelect: () -> Unit) {
     Text(
         stringResource(R.string.donate_description),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(Spacing.x3))
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.x2), modifier = Modifier.fillMaxWidth()) {
-        TgSecondaryButton(onClick = { onSelect(DonationMethod.MBBANK) }, modifier = Modifier.weight(1f)) {
-            Icon(Icons.Rounded.AccountBalance, contentDescription = null)
-            Spacer(Modifier.width(Spacing.x2))
-            Text(stringResource(R.string.donate_mbbank))
-        }
-        TgSecondaryButton(onClick = { onSelect(DonationMethod.MOMO) }, modifier = Modifier.weight(1f)) {
-            Icon(Icons.Rounded.AccountBalanceWallet, contentDescription = null)
-            Spacer(Modifier.width(Spacing.x2))
-            Text(stringResource(R.string.donate_momo))
-        }
+    TgSecondaryButton(onClick = onSelect, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Rounded.AccountBalance, contentDescription = null)
+        Spacer(Modifier.width(Spacing.x2))
+        Text(stringResource(R.string.donate_mbbank))
     }
 }
 
 @Composable
-private fun DonationQrDialog(
-    method: DonationMethod,
-    onDismiss: () -> Unit,
-) {
-    val imageRes =
-        when (method) {
-            DonationMethod.MBBANK -> R.drawable.qr_support_mbbank
-            DonationMethod.MOMO -> R.drawable.qr_support_momo
-        }
-    val titleRes =
-        when (method) {
-            DonationMethod.MBBANK -> R.string.donate_mbbank
-            DonationMethod.MOMO -> R.string.donate_momo
-        }
-    val descriptionRes =
-        when (method) {
-            DonationMethod.MBBANK -> R.string.donate_mbbank_qr_desc
-            DonationMethod.MOMO -> R.string.donate_momo_qr_desc
-        }
-
+private fun DonationQrDialog(onDismiss: () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -995,11 +966,11 @@ private fun DonationQrDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            stringResource(R.string.donate_qr_title, stringResource(titleRes)),
+                            stringResource(R.string.donate_qr_title, stringResource(R.string.donate_mbbank)),
                             style = MaterialTheme.typography.headlineLarge,
                         )
                         Text(
-                            stringResource(descriptionRes),
+                            stringResource(R.string.donate_mbbank_qr_desc),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1021,8 +992,8 @@ private fun DonationQrDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
-                        painter = painterResource(imageRes),
-                        contentDescription = stringResource(descriptionRes),
+                        painter = painterResource(R.drawable.qr_support_mbbank),
+                        contentDescription = stringResource(R.string.donate_mbbank_qr_desc),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize().padding(Spacing.x2),
                     )

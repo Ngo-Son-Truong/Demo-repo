@@ -18,14 +18,14 @@
 8. Nếu một task quá lớn so với một lần làm, tách nhỏ và ghi lại, đừng bỏ qua test.
 
 ### 0.2 Việc bạn (chủ dự án) cần chuẩn bị trước khi bắt đầu
-- Chốt **tên app và package** (mặc định `TgVault` / `com.yourname.tgvault`); thay chỗ giữ chỗ trong SPEC/PLAN.
+- Tên hiển thị đã chốt là **TgVault**, package hiện dùng `com.tgvault.app`; không đổi tên sang TeleVault.
 - Tạo **bot thử nghiệm** qua @BotFather và **một channel riêng tư thử nghiệm** (thêm bot làm admin với quyền Post/Delete/Pin). Dùng riêng cho test, không dùng channel chứa dữ liệu thật.
 - Cài Android Studio bản ổn định mới nhất + JDK mà AGP yêu cầu; một máy thật hoặc emulator API 29+ (nên có thêm API 34+).
-- Tạo repo Git trống; đặt `SPEC.md`, `PLAN.md` vào gốc repo.
+- Dự án đã có repository và source tree; tiếp tục trên branch hiện hành, không khởi tạo repo khác hoặc thay application identity.
 - Quyết định các **câu hỏi mở** ở SPEC §18 (đặc biệt: chỉ APK cá nhân hay lên Google Play).
 
 ### 0.3 Định nghĩa "Hoàn thành" (Definition of Done) chung
-- Build debug + release (R8) thành công; lint/ktlint/detekt không lỗi.
+- Build debug thành công; build release (R8) chỉ được coi là sẵn sàng phân phối khi signing mode và certificate fingerprint đã được xác nhận; lint/ktlint/detekt không lỗi.
 - Test của milestone viết và pass; không giảm độ phủ các thành phần lõi (chunker, crypto, rate limiter, index).
 - Mọi chuỗi UI có bản `en` và `vi`.
 - Mọi màn hình có đủ trạng thái loading/empty/error theo SPEC §15.3.
@@ -73,7 +73,8 @@ Liệt kê: (1) chỗ lệch SPEC, (2) lỗi/rủi ro (concurrency, rò rỉ b�
 | **M7** | Mã hoá đầu-cuối + khoá app | M2 | FR-SEC-1,2,4, FR-ONB-4 |
 | **M8** | Sao lưu/khôi phục index | M2, M7 | FR-IDX-*, FR-ONB-5 |
 | **M9** | Xem trước, thumbnail, thùng rác, tìm kiếm | M5, M6 | FR-PRV-*, FR-FILE-5,6 |
-| **M10** | Hoàn thiện: animation, a11y, i18n, hiệu năng, bản phát hành | tất cả | §15–16 |
+| **M10** | Hoàn thiện MVP và chuẩn bị phát hành | tất cả | §15–16 |
+| **M11** | Hậu phát hành: audit, ổn định, ký APK production và xác nhận thiết bị | M10 | §14, §16–18, FR-SET-* |
 
 Thứ tự M4 có thể chạy song song với M2–M3 nếu có nhiều agent; mặc định làm tuần tự theo số.
 
@@ -286,12 +287,35 @@ Tasks
 - [x] **M10-4** Hiệu năng/bộ nhớ: profile upload/download tệp lớn, kiểm tra không rò rỉ (LeakCanary ở debug), tối ưu kích thước APK (R8, loại tài nguyên thừa).
 - [x] **M10-5** Bảo mật cuối: rà soát log, `allowBackup`, cleartext, quyền `AndroidManifest`, xác nhận không có analytics.
 - [x] **M10-6** Màn hình "Giới thiệu & giấy phép", điều khoản/ghi chú rủi ro (SPEC §5), icon app và splash chính thức.
-- [x] **M10-7** Cấu hình ký bản phát hành (`keystore` do chủ dự án giữ, KHÔNG commit), tạo AAB/APK release, danh sách kiểm thử cuối (checklist) ghi vào `docs/RELEASE_CHECKLIST.md`.
+- [~] **M10-7** Đã có pipeline release và checklist, nhưng ký production chưa được xác nhận: các release hiện dùng DEBUG DEMO key; chưa có bằng chứng keystore production/secrets đã cấu hình. Không đánh dấu hoàn tất cho tới khi fingerprint ký được xác minh.
 - [x] **M10-8** README cho người dùng (cách tạo bot/channel) và cho nhà phát triển (build, test, test live).
 
 Acceptance
-- Checklist phát hành hoàn tất, bản release chạy sạch trên ≥ 2 thiết bị/emulator (API 29 và API mới nhất).
-- Không còn Blocker trong báo cáo review chéo cuối.
+- [ ] Checklist phát hành hoàn tất, bản release chạy sạch trên ≥ 2 thiết bị/emulator (API 29 và API mới nhất).
+- [ ] Không còn Blocker trong báo cáo review chéo cuối.
+- [ ] Chữ ký APK phát hành đã được so fingerprint với Stable trước đó; nếu thay signing key, ghi rõ ảnh hưởng tới cài đè và cách chuyển đổi.
+
+---
+
+### M11 — Hậu phát hành: audit và ổn định
+**Trạng thái đầu vào**: GitHub Stable/latest là `v0.1.199` (đã promote từ Beta); release được build từ commit `f439594`. Release notes xác nhận APK dùng DEBUG DEMO key. Bộ kiểm thử thiết bị trong `docs/RELEASE_CHECKLIST.md` chưa được xác nhận hoàn tất. M11 là milestone đang mở; không coi release hiện hữu là bằng chứng rằng các kiểm tra thủ công hoặc signing production đã hoàn tất.
+
+**Mục tiêu**: tiếp tục phát triển an toàn trên Stable hiện hành, dọn code chỉ khi có bằng chứng, và thiết lập quy trình phát hành có thể lặp lại.
+
+Tasks (làm theo thứ tự; không promote Stable mới trước khi qua release gate)
+- [ ] **M11-1 — Baseline**: dùng JDK 17 chạy `./gradlew ktlintCheck detekt lintDebug testDebugUnitTest assembleDebug`; lưu kết quả và commit SHA vào `docs/PROGRESS.md`. Sửa lỗi build/test trước khi mở rộng scope.
+- [ ] **M11-2 — CTO code audit**: review theo luồng (onboarding, upload/download/resume, crypto, index backup/restore, preview/player, trash, settings); phân loại Blocker / High / Medium / Low. Xoá code chỉ khi chứng minh không được tham chiếu và không thuộc entry point/reflection/serialization/DI; thêm test hồi quy cho mỗi bug sửa.
+- [ ] **M11-3 — Signing audit**: tải APK của `v0.1.195` và `v0.1.199`, so sánh certificate SHA-256 bằng `apksigner`; kiểm tra cấu hình GitHub Actions signing secrets có sẵn hay không (không in/đọc bí mật vào log). Lập quyết định giữ demo key hay chuyển sang key production; nếu chuyển, chủ dự án tự quản lý keystore/password an toàn và chấp thuận kế hoạch migration. Không tự tạo hoặc commit private key.
+- [ ] **M11-4 — Device gate**: hoàn thành từng mục còn trống trong `docs/RELEASE_CHECKLIST.md` trên ít nhất hai thiết bị/API khác nhau; ghi model, Android/API, build SHA, kết quả và lỗi vào `docs/PROGRESS.md`.
+- [ ] **M11-5 — UI regression**: xác nhận chỉ có nút MBBank, nút mở đúng QR toàn màn hình; MoMo không hiển thị; kiểm tra TalkBack, font scale lớn, back/dismiss, ngôn ngữ vi/en. Kiểm tra nút Search mở ô nhập và bàn phím; query lọc đúng, kết quả rỗng có empty state, Back/Close thoát tìm kiếm.
+- [ ] **M11-6 — Release hygiene**: sửa release notes để phản ánh đúng Stable/Beta, signing và thay đổi; chạy full CI trên đúng commit phát hành; chỉ đánh dấu Stable/latest sau khi M11-3 và M11-4 đã qua hoặc chủ dự án ghi nhận chấp thuận rủi ro cụ thể.
+- [ ] **M11-7 — Cleanup có kiểm soát**: với code được xác định thật sự không dùng, ghi file/symbol + bằng chứng (call-site/manifest/resource/reflection scan), xoá nhỏ từng nhóm, chạy test/lint/build lại; không dùng grep đơn lẻ làm căn cứ xoá.
+
+Acceptance
+- [ ] Full CI xanh trên commit phát hành, báo cáo có SHA rõ ràng.
+- [ ] Mọi finding Blocker/High đã sửa hoặc có quyết định chấp nhận rủi ro của chủ dự án.
+- [ ] Device gate và signing decision có bằng chứng được ghi lại; không còn release note sai về kênh hay chữ ký.
+- [ ] Search hoạt động end-to-end; chỉ nút MBBank xuất hiện và QR mở toàn màn hình; MoMo bị ẩn.
 
 ---
 

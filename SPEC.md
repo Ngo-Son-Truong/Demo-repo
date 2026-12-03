@@ -1,6 +1,6 @@
-# SPEC.md — TgVault (tên tạm): ứng dụng Android dùng Telegram làm nơi lưu trữ dữ liệu
+# SPEC.md — TgVault: ứng dụng Android dùng Telegram làm nơi lưu trữ dữ liệu
 
-> Phiên bản: 1.0 (bản nháp đầu) · Ngôn ngữ tài liệu: tiếng Việt, thuật ngữ kỹ thuật giữ nguyên tiếng Anh
+> Phiên bản: 1.1 (đang được duy trì) · Ngôn ngữ tài liệu: tiếng Việt, thuật ngữ kỹ thuật giữ nguyên tiếng Anh
 > Đọc cùng với `PLAN.md` (kế hoạch build theo milestone). Mỗi yêu cầu có mã (ví dụ `FR-FILE-2`) để PLAN tham chiếu.
 > Quy ước: **PHẢI** = bắt buộc, **NÊN** = mặc định tốt nhất, trừ khi có lý do ghi lại trong `docs/DECISIONS.md`, **CÓ THỂ** = tuỳ chọn.
 
@@ -16,7 +16,7 @@ TgVault là app Android biến một **channel riêng tư trên Telegram của c
 3. Riêng tư: tuỳ chọn mã hoá đầu-cuối phía client trước khi gửi lên Telegram.
 4. Bền: truyền tải chạy nền, tiếp tục được sau khi mất mạng hoặc app bị kill, khôi phục được danh mục tệp trên thiết bị mới.
 
-**Ngoài mục tiêu (MVP)**: chia sẻ link công khai, cộng tác nhiều người, đồng bộ thời gian thực nhiều thiết bị, tự động sao lưu ảnh, phát video streaming (xem backlog trong `PLAN.md`).
+**Ngoài mục tiêu (MVP)**: chia sẻ link công khai, cộng tác nhiều người, đồng bộ thời gian thực nhiều thiết bị, tự động sao lưu ảnh. Video/audio streaming trong app đã thuộc phạm vi hiện tại (FR-PRV-4).
 
 ---
 
@@ -61,7 +61,7 @@ Giả định lớn nhất: yêu cầu "dùng Telegram làm nơi lưu trữ dữ
 - **FR-FILE-3**: Download/export tệp ra vị trí người dùng chọn (SAF `CREATE_DOCUMENT`, hoặc thư mục tải về mặc định đã nhớ bằng `OPEN_DOCUMENT_TREE`).
 - **FR-FILE-4**: Tạo thư mục, đổi tên, di chuyển (cây thư mục chọn đích). Tên trùng trong cùng thư mục tự thêm hậu tố `(1)`, `(2)`.
 - **FR-FILE-5**: Xoá mềm vào thùng rác 30 ngày; khôi phục; xoá vĩnh viễn (gọi `deleteMessage` cho từng chunk); dọn thùng rác tự động.
-- **FR-FILE-6**: Tìm theo tên (không phân biệt hoa thường, bỏ dấu tiếng Việt). Dùng `LIKE` trên cột tên đã chuẩn hoá (`nameNormalized`), chưa cần FTS.
+- **FR-FILE-6**: Nút Search trong màn Tệp phải mở và focus ô nhập; tìm toàn drive theo tên (không phân biệt hoa thường, bỏ dấu tiếng Việt) bằng `LIKE` trên cột `nameNormalized`, chưa cần FTS. Back/Close thoát chế độ tìm kiếm; query rỗng không được tự đóng ô tìm kiếm; không có kết quả thì hiển thị empty state riêng.
 - **FR-FILE-7**: Chọn nhiều (nhấn giữ) và thao tác hàng loạt: tải về, di chuyển, xoá, chia sẻ.
 - **FR-FILE-8**: Chia sẻ ra ngoài: tải về cache rồi mở share sheet qua `FileProvider`.
 
@@ -98,6 +98,7 @@ Giả định lớn nhất: yêu cầu "dùng Telegram làm nơi lưu trữ dữ
 - **FR-SET-3**: Lưu trữ (dung lượng cache, xoá cache, thống kê số tệp / tổng dung lượng / số chunk).
 - **FR-SET-4**: Giao diện (sáng/tối/hệ thống, dynamic color) và ngôn ngữ (vi/en/hệ thống).
 - **FR-SET-5**: Giới thiệu (phiên bản, giấy phép mã nguồn mở).
+- **FR-SET-6**: Khu vực ủng hộ tác giả chỉ hiển thị phương thức MBBank. Nút MBBank mở đúng QR MBBank trong giao diện toàn màn hình; không hiển thị nút MoMo.
 
 ---
 
@@ -145,10 +146,10 @@ Agent PHẢI dùng **phiên bản ổn định mới nhất** tại thời đi�
 
 ## 7. Kiến trúc
 
-Clean architecture gọn, MVVM + luồng dữ liệu một chiều (UDF). Package gốc tạm: `com.yourname.tgvault` (người dùng đổi trước khi bootstrap).
+Clean architecture gọn, MVVM + luồng dữ liệu một chiều (UDF). Package gốc hiện dùng và phải giữ ổn định để tránh làm đổi Android application identity: `com.tgvault.app`.
 
 ```
-app/src/main/java/com/yourname/tgvault/
+app/src/main/java/com/tgvault/app/
 ├─ core/
 │  ├─ common/        # Result/AppError, dispatchers, time, formatters
 │  ├─ crypto/        # KeyStore, Tink, KDF, ChunkCipher
@@ -462,8 +463,23 @@ Nguyên tắc: **không tự thiết kế thuật toán**; dùng Tink.
 | `deleteMessage` không xoá được tin cũ | Kiểm thử sớm (Milestone M1), xử lý `ORPHANED` (10.4) |
 | Foreground service `dataSync` bị hạn chế trên Android mới | Thiết kế worker resumable; đọc tài liệu khi triển khai (mục 13) |
 | Người dùng mất passphrase | Cảnh báo rõ, xác nhận hai lần, không có cửa hậu |
-| Tên ứng dụng/biểu tượng gần với Telegram hoặc TeleDrive | Đổi tên tạm "TgVault" trước khi phát hành; không dùng logo/tên Telegram làm nhận diện (app độc lập, không liên kết với Telegram) |
-| **Câu hỏi mở cho chủ sản phẩm** | (1) Tên chính thức và package? (2) Phát hành lên Google Play hay chỉ APK cá nhân? (3) Có cần chạy Local Bot API server để nhận tệp > 20 MB nguyên khối? (4) Có muốn hỗ trợ nhiều drive/nhiều channel sớm? |
+| Nhầm lẫn thương hiệu với Telegram/TeleDrive | Giữ tên hiển thị **TgVault**; không dùng logo/tên Telegram làm nhận diện, và nêu rõ app độc lập, không liên kết với Telegram |
+| **Câu hỏi mở cho chủ sản phẩm** | (1) Có phát hành lên Google Play hay tiếp tục phân phối APK qua GitHub? (2) Có cần chạy Local Bot API server để nhận tệp > 20 MB nguyên khối? (3) Có muốn hỗ trợ nhiều drive/nhiều channel sớm? |
+
+---
+
+## 19. Trạng thái dự án và quy tắc tiếp tục update
+
+Phần này là snapshot vận hành cần cập nhật sau mỗi lần phát hành; nó không thay thế lịch sử kỹ thuật trong `docs/DECISIONS.md` hay checklist trong `docs/RELEASE_CHECKLIST.md`.
+
+- Tên hiển thị: **TgVault**. Android applicationId/package: `com.tgvault.app` — không đổi nếu chưa có kế hoạch migration.
+- Bản được GitHub đánh dấu Stable/latest hiện tại: **v0.1.199**, build từ commit `f439594930ab7dfd717956f64baebe44b094cd1a`.
+- APK của v0.1.199 được ghi nhận ký bằng **DEBUG DEMO key**, không phải production keystore. Không được mô tả là ký bằng production key.
+- Checklist thiết bị trong `docs/RELEASE_CHECKLIST.md` chưa có bằng chứng xác nhận hoàn tất; cần cập nhật từng mục bằng model/API/build SHA và kết quả thật.
+- Trước bản Stable tiếp theo, kiểm tra signing certificate của APK hiện tại và bản mới bằng fingerprint; hoàn thành device gate, CI và review blocker/high. Nếu đổi key, phải thông báo ảnh hưởng cài đè và có kế hoạch chuyển đổi được chấp thuận.
+- Không commit private keystore/password/token vào repository hoặc tài liệu. Kiểm tra secret chỉ xác nhận có/không, không in giá trị ra log.
+- Tài liệu milestone đang tiếp nối là **M11** trong `PLAN.md`. Mọi phát hiện, quyết định và CI/device evidence phải được cập nhật ở `docs/PROGRESS.md`/`docs/DECISIONS.md`.
+- Hành vi UI đã chốt: giữ tên TgVault; chỉ hiển thị nút ủng hộ MBBank và mở QR MBBank toàn màn hình; ẩn nút MoMo.
 
 ---
 
