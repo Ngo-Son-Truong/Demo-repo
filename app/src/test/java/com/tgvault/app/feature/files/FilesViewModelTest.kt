@@ -44,45 +44,46 @@ class FilesViewModelTest {
     }
 
     @Test
-    fun `search button opens query field and blank query stays active`() = runTest(mainDispatcher) {
-        val nodeRepository = mockk<NodeRepository>()
-        every { nodeRepository.observeChildren(any(), any()) } returns flowOf(emptyList())
-        every { nodeRepository.observeAllFiles(any()) } returns flowOf(emptyList())
-        every { nodeRepository.searchByName(any()) } returns flowOf(emptyList())
-        every { nodeRepository.observeFolderStats() } returns flowOf(emptyMap())
-        val configRepository = mockk<ConfigRepository>()
-        every { configRepository.config } returns flowOf(DriveConfig.DEFAULT)
-        val viewModel =
-            FilesViewModel(
-                nodeRepository = nodeRepository,
-                transferRepository = mockk<TransferRepository>(relaxed = true),
-                transferScheduler = mockk<TransferScheduler>(relaxed = true),
-                configRepository = configRepository,
-                savedStateHandle = SavedStateHandle(),
-            )
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect()
+    fun `search button opens query field and blank query stays active`() =
+        runTest(mainDispatcher) {
+            val nodeRepository = mockk<NodeRepository>()
+            every { nodeRepository.observeChildren(any(), any()) } returns flowOf(emptyList())
+            every { nodeRepository.observeAllFiles(any()) } returns flowOf(emptyList())
+            every { nodeRepository.searchByName(any()) } returns flowOf(emptyList())
+            every { nodeRepository.observeFolderStats() } returns flowOf(emptyMap())
+            val configRepository = mockk<ConfigRepository>()
+            every { configRepository.config } returns flowOf(DriveConfig.DEFAULT)
+            val viewModel =
+                FilesViewModel(
+                    nodeRepository = nodeRepository,
+                    transferRepository = mockk<TransferRepository>(relaxed = true),
+                    transferScheduler = mockk<TransferScheduler>(relaxed = true),
+                    configRepository = configRepository,
+                    savedStateHandle = SavedStateHandle(),
+                )
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect()
+            }
+            runCurrent()
+
+            viewModel.startSearch()
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.searching)
+            assertEquals("", viewModel.uiState.value.query)
+            assertFalse(viewModel.uiState.value.hasSearchQuery)
+
+            viewModel.onQueryChange("report")
+            runCurrent()
+            assertTrue(viewModel.uiState.value.hasSearchQuery)
+
+            viewModel.onQueryChange("")
+            runCurrent()
+            assertTrue(viewModel.uiState.value.searching)
+            assertFalse(viewModel.uiState.value.hasSearchQuery)
+
+            viewModel.closeSearch()
+            runCurrent()
+            assertFalse(viewModel.uiState.value.searching)
         }
-        runCurrent()
-
-        viewModel.startSearch()
-        runCurrent()
-
-        assertTrue(viewModel.uiState.value.searching)
-        assertEquals("", viewModel.uiState.value.query)
-        assertFalse(viewModel.uiState.value.hasSearchQuery)
-
-        viewModel.onQueryChange("report")
-        runCurrent()
-        assertTrue(viewModel.uiState.value.hasSearchQuery)
-
-        viewModel.onQueryChange("")
-        runCurrent()
-        assertTrue(viewModel.uiState.value.searching)
-        assertFalse(viewModel.uiState.value.hasSearchQuery)
-
-        viewModel.closeSearch()
-        runCurrent()
-        assertFalse(viewModel.uiState.value.searching)
-    }
 }
