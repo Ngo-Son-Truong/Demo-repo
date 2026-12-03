@@ -180,9 +180,10 @@ class PreviewViewModel
                 if (!state.completed) {
                     state = tdFileClient.startDownload(state.fileId, 0L, MT_PROTO_PRIORITY) ?: return null
                     if (!state.completed) {
-                        state = withTimeout(MT_PROTO_TIMEOUT_MS) {
-                            tdFileClient.watchFile(state.fileId).first { it.completed }
-                        }
+                        state =
+                            withTimeout(MT_PROTO_TIMEOUT_MS) {
+                                tdFileClient.watchFile(state.fileId).first { it.completed }
+                            }
                     }
                 }
                 val file = File(state.localPath)

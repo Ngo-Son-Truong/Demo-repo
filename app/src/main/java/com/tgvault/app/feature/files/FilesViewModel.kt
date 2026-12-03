@@ -10,7 +10,6 @@ import com.tgvault.app.R
 import com.tgvault.app.core.common.NameNormalizer
 import com.tgvault.app.core.util.FileUtils
 import com.tgvault.app.data.transfer.TransferScheduler
-import com.tgvault.app.feature.preview.MediaGalleryQueue
 import com.tgvault.app.domain.model.FolderStat
 import com.tgvault.app.domain.model.Node
 import com.tgvault.app.domain.model.NodeSort
@@ -18,6 +17,7 @@ import com.tgvault.app.domain.model.NodeSortField
 import com.tgvault.app.domain.model.TransferState
 import com.tgvault.app.domain.repository.NodeRepository
 import com.tgvault.app.domain.repository.TransferRepository
+import com.tgvault.app.feature.preview.MediaGalleryQueue
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
