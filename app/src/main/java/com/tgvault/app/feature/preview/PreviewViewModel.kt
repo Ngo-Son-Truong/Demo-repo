@@ -168,6 +168,7 @@ class PreviewViewModel
             return if (failed) null else out.toByteArray() to truncated
         }
 
+        @Suppress("ReturnCount")
         private suspend fun downloadWithMtproto(
             remoteFileId: String,
             expectedBytes: Long,
@@ -200,6 +201,7 @@ class PreviewViewModel
 
         fun galleryPosition(): MediaGalleryPosition? = galleryQueue.position(nodeId)
 
+        @Suppress("ReturnCount")
         private suspend fun fetchChunkPlain(
             node: Node,
             chunk: ChunkEntity,
