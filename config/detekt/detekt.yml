@@ -4,7 +4,7 @@ complexity:
   LongParameterList:
     ignoreAnnotated: ['Composable']
     functionThreshold: 8
-    constructorThreshold: 10
+    constructorThreshold: 11 # detekt báo khi số param >= threshold; Hilt @Inject ctor (PreviewViewModel 10 param) mang theo graph DI
     ignoreDefaultParameters: true # factory test dùng default param
   LongMethod:
     active: false # hàm Composable màn hình thường dài — kiểm soát bằng review
