@@ -109,8 +109,8 @@ class RootViewModel
 
         private suspend fun runUpdateCheck(request: UpdateCheckRequest) {
             val beta =
-                request.betaChannel ?:
-                    runCatching { configRepository.current().updateBetaChannel }
+                request.betaChannel
+                    ?: runCatching { configRepository.current().updateBetaChannel }
                         .getOrElse {
                             Timber.w(it, "không đọc được kênh cập nhật")
                             if (request.manual) _updateCheckResult.value = UpdateCheckResult.FAILED
