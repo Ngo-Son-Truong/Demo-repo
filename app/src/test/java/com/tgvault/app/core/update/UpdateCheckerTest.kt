@@ -310,8 +310,7 @@ class UpdateCheckerTest {
             assertTrue((r as UpdateChecker.CheckResult.Failed).reason.contains("web:"))
         }
 
-    private fun infoApk(r: UpdateChecker.CheckResult): String =
-        (r as UpdateChecker.CheckResult.Update).info.apkUrl
+    private fun infoApk(r: UpdateChecker.CheckResult): String = (r as UpdateChecker.CheckResult.Update).info.apkUrl
 
     private fun releaseJson(
         tag: String,
