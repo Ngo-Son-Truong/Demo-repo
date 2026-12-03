@@ -12,6 +12,8 @@ import com.tgvault.app.core.crypto.CryptoScheme
 import com.tgvault.app.core.crypto.NodeCipher
 import com.tgvault.app.core.tdlib.TdSession
 import com.tgvault.app.core.tdlib.TdlFileClient
+import com.tgvault.app.core.tdlib.downloadImageChunkWithMtproto
+import com.tgvault.app.core.thumb.ThumbnailCache
 import com.tgvault.app.data.local.dao.ChunkDao
 import com.tgvault.app.data.local.entity.ChunkEntity
 import com.tgvault.app.data.remote.GatewayHolder
@@ -70,6 +72,7 @@ class PreviewViewModel
         private val cryptoManager: CryptoManager,
         private val tdSession: TdSession,
         private val tdFileClient: TdlFileClient,
+        private val thumbnailCache: ThumbnailCache,
         private val galleryQueue: MediaGalleryQueue,
         @ApplicationContext private val context: Context,
     ) : ViewModel() {
@@ -86,22 +89,43 @@ class PreviewViewModel
                     return@launch
                 }
                 _uiState.value = PreviewUiState(node = node, loading = true)
+                // Thumbnail đã cache (grid thường tải sẵn) → mở viewer NGAY bằng ảnh mờ,
+                // bản full-res thay thế khi tải xong — không còn chờ spinner giữa chừng.
+                if (com.tgvault.app.core.util.FileUtils.mimeKind(node.mimeType) ==
+                    com.tgvault.app.core.util.FileUtils.MimeKind.IMAGE
+                ) {
+                    val thumb = runCatching { thumbnailCache.getCached(node.id) }.getOrNull()
+                    if (thumb != null) {
+                        _uiState.value =
+                            PreviewUiState(node = node, loading = false, content = PreviewContent.Image(thumb))
+                    }
+                }
                 val content =
                     try {
                         withContext(Dispatchers.IO) { loadContent(node) }
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        _uiState.value = PreviewUiState(node = node, loading = false, error = error.message ?: "load")
+                        settleWithoutFull(node, error.message ?: "load")
                         return@launch
                     }
-                _uiState.value =
-                    if (content == null) {
-                        PreviewUiState(node = node, loading = false, error = "preview_unavailable")
-                    } else {
-                        PreviewUiState(node = node, loading = false, content = content)
-                    }
+                if (content == null) {
+                    settleWithoutFull(node, "preview_unavailable")
+                } else {
+                    _uiState.value = PreviewUiState(node = node, loading = false, content = content)
+                }
             }
+        }
+
+        /** Tải bản full thất bại: GIỮ thumbnail đang hiện (nếu có) thay vì xoá màn hình. */
+        private fun settleWithoutFull(node: Node, error: String) {
+            val existing = _uiState.value.content
+            _uiState.value =
+                if (existing != null) {
+                    PreviewUiState(node = node, loading = false, content = existing)
+                } else {
+                    PreviewUiState(node = node, loading = false, error = error)
+                }
         }
 
         private suspend fun loadContent(node: Node): PreviewContent? {

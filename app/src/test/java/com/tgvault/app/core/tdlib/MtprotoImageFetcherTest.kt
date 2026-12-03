@@ -1,7 +1,5 @@
-package com.tgvault.app.feature.preview
+package com.tgvault.app.core.tdlib
 
-import com.tgvault.app.core.tdlib.TdFileClient
-import com.tgvault.app.core.tdlib.TdFileState
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -16,7 +14,7 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * Test đường tải 1 chunk ảnh qua MTProto (tách riêng khỏi [com.tgvault.app.core.tdlib.TdSession]
+ * Test đường tải 1 chunk ảnh qua MTProto (tách riêng khỏi [TdSession]
  * — TDLib native không chạy được dưới Robolectric). Bao gồm hồi quy: sự kiện
  * hoàn tất đến NGAY khi watcher bắt đầu collect thì không được làm lọt.
  */

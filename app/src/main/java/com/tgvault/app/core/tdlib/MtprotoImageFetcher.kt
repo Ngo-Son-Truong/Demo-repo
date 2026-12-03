@@ -1,7 +1,5 @@
-package com.tgvault.app.feature.preview
+package com.tgvault.app.core.tdlib
 
-import com.tgvault.app.core.tdlib.TdFileClient
-import com.tgvault.app.core.tdlib.TdFileState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel

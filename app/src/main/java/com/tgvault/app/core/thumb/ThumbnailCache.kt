@@ -9,6 +9,8 @@ import androidx.core.graphics.scale
 import com.tgvault.app.core.crypto.CryptoManager
 import com.tgvault.app.core.crypto.CryptoScheme
 import com.tgvault.app.core.crypto.NodeCipher
+import com.tgvault.app.core.tdlib.TdlFileClient
+import com.tgvault.app.core.tdlib.downloadImageChunkWithMtproto
 import com.tgvault.app.data.local.dao.ChunkDao
 import com.tgvault.app.data.local.entity.ChunkEntity
 import com.tgvault.app.data.remote.GatewayHolder
@@ -28,6 +30,7 @@ import javax.inject.Singleton
  * Hai tầng cache: bộ nhớ (LruCache) + đĩa `cacheDir/thumbnails/<nodeId>.webp`.
  * Chỉ tải khi node là ảnh ≤ 1 chunk (tệp lớn hơn → caller dùng icon).
  * Chunk mã hoá (node.encrypted) → giải mã qua NodeCipher; không mở được khoá → null.
+ * Tải qua MTProto (TDLib — cùng đường video, trực tiếp từ DC) trước; thất bại → Bot API.
  */
 @Singleton
 class ThumbnailCache
@@ -37,6 +40,7 @@ class ThumbnailCache
         private val chunkDao: ChunkDao,
         private val gatewayHolder: GatewayHolder,
         private val cryptoManager: CryptoManager,
+        private val tdFileClient: TdlFileClient,
     ) {
         private val thumbDir = File(context.cacheDir, "thumbnails")
 
@@ -87,6 +91,9 @@ class ThumbnailCache
             }
         }
 
+        /** Đọc thumbnail đã cache (bộ nhớ + đĩa) KHÔNG tải mạng — dùng làm placeholder tức thì. */
+        fun getCached(nodeId: String): Bitmap? = readCached(nodeId)
+
         fun invalidate(nodeId: String) {
             memoryCache.remove(nodeId)
             File(thumbDir, "$nodeId.webp").delete()
@@ -131,6 +138,13 @@ class ThumbnailCache
             chunk: ChunkEntity,
             fileId: String,
         ): ByteArray? {
+            // Ưu tiên MTProto (TDLib) — cùng đường video tải trực tiếp từ Datacenter;
+            // thumbnail KHÔNG mã hoá nên lấy nguyên file là xong. Thất bại → Bot API như cũ.
+            if (!node.encrypted) {
+                val mtproto =
+                    downloadImageChunkWithMtproto(tdFileClient, fileId, chunk.storedSizeBytes)
+                if (mtproto != null) return mtproto
+            }
             val gateway = runCatching { gatewayHolder.current() }.getOrNull() ?: return null
             return when (val cipher = cipherForNode(node)) {
                 CipherResult.FAIL -> null

@@ -3,6 +3,8 @@ package com.tgvault.app.core.thumb
 import android.graphics.Bitmap
 import android.graphics.Color
 import com.tgvault.app.core.crypto.CryptoManager
+import com.tgvault.app.core.tdlib.TdFileState
+import com.tgvault.app.core.tdlib.TdlFileClient
 import com.tgvault.app.data.local.dao.ChunkDao
 import com.tgvault.app.data.local.entity.ChunkEntity
 import com.tgvault.app.data.remote.GatewayHolder
@@ -34,7 +36,9 @@ class ThumbnailCacheTest {
     private val cryptoManager = mockk<CryptoManager>()
     private val context = RuntimeEnvironment.getApplication()
 
-    private fun cache(): ThumbnailCache = ThumbnailCache(context, chunkDao, gatewayHolder, cryptoManager)
+    private fun cache(
+        tdFileClient: TdlFileClient = mockk(),
+    ): ThumbnailCache = ThumbnailCache(context, chunkDao, gatewayHolder, cryptoManager, tdFileClient)
 
     private fun node(
         id: String = "n1",
@@ -163,4 +167,47 @@ class ThumbnailCacheTest {
             assertEquals(200, thumb!!.width)
             assertEquals(150, thumb.height)
         }
+
+    @Test
+    fun `MTProto có file sẵn thì lấy thumbnail qua TDLib không đụng gateway`() =
+        runTest {
+            val png = pngBytes(800, 600)
+            coEvery { chunkDao.forNode("n1") } returns listOf(chunk("n1", png.size))
+            val tmp = java.io.File.createTempFile("thumb-mt", ".bin").apply { writeBytes(png) }
+            tmp.deleteOnExit()
+            val td = mockk<TdlFileClient>()
+            coEvery { td.resolveRemoteFile("fid") } returns
+                TdFileState(
+                    fileId = 1,
+                    size = png.size.toLong(),
+                    localPath = tmp.absolutePath,
+                    downloadOffset = 0L,
+                    downloadedPrefixSize = png.size.toLong(),
+                    completed = true,
+                )
+            // gatewayHolder chưa stub — nếu đụng gateway sẽ ném → get() trả null → test fail
+
+            val thumb = cache(td).get(node(size = png.size.toLong()))
+
+            assertNotNull(thumb)
+            assertTrue(maxOf(thumb!!.width, thumb.height) <= ThumbnailCache.MAX_DIM)
+        }
+
+    @Test
+    fun `MTProto không dùng được thì fallback Bot API như cũ`() =
+        runTest {
+            val png = pngBytes(800, 600)
+            coEvery { chunkDao.forNode("n1") } returns listOf(chunk("n1", png.size))
+            every { gatewayHolder.current() } returns gatewayServing(png)
+
+            // mock TDLib không stub → helper trả null → rơi về gateway
+            val thumb = cache(mockk()).get(node(size = png.size.toLong()))
+
+            assertNotNull(thumb)
+        }
+
+    @Test
+    fun `getCached chỉ đọc cache đã có, không tải mạng`() {
+        assertNull(cache().getCached("node-không-tồn-tại"))
+    }
 }
