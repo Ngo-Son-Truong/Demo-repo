@@ -10,7 +10,8 @@ import androidx.lifecycle.viewModelScope
 import com.tgvault.app.core.crypto.CryptoManager
 import com.tgvault.app.core.crypto.CryptoScheme
 import com.tgvault.app.core.crypto.NodeCipher
-import com.tgvault.app.core.tdlib.TdFileState
+import com.tgvault.app.core.tdlib.TdSession
+import com.tgvault.app.core.tdlib.TdlFileClient
 import com.tgvault.app.data.local.dao.ChunkDao
 import com.tgvault.app.data.local.entity.ChunkEntity
 import com.tgvault.app.data.remote.GatewayHolder
@@ -20,16 +21,12 @@ import com.tgvault.app.domain.repository.NodeRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -71,8 +68,8 @@ class PreviewViewModel
         private val chunkDao: ChunkDao,
         private val gatewayHolder: GatewayHolder,
         private val cryptoManager: CryptoManager,
-        private val tdSession: com.tgvault.app.core.tdlib.TdSession,
-        private val tdFileClient: com.tgvault.app.core.tdlib.TdlFileClient,
+        private val tdSession: TdSession,
+        private val tdFileClient: TdlFileClient,
         private val galleryQueue: MediaGalleryQueue,
         @ApplicationContext private val context: Context,
     ) : ViewModel() {
@@ -171,44 +168,17 @@ class PreviewViewModel
             return if (failed) null else out.toByteArray() to truncated
         }
 
-        @Suppress("ReturnCount")
         private suspend fun downloadWithMtproto(
             remoteFileId: String,
             expectedBytes: Long,
         ): ByteArray? {
             if (expectedBytes > MAX_WHOLE_BYTES) return null
             return try {
-                if (tdSession.readyClient() == null) return null
-                val resolved = tdFileClient.resolveRemoteFile(remoteFileId) ?: return null
-                var state = resolved
-                if (!state.completed) {
-                    val fileId = state.fileId
-                    state =
-                        withTimeoutOrNull(MT_PROTO_TIMEOUT_MS) {
-                            coroutineScope {
-                                val updates = Channel<TdFileState>(Channel.CONFLATED)
-                                val watcher =
-                                    launch(start = CoroutineStart.UNDISPATCHED) {
-                                        tdFileClient.watchFile(fileId).collect { updates.send(it) }
-                                    }
-                                try {
-                                    var current =
-                                        tdFileClient.startDownload(fileId, 0L, MT_PROTO_PRIORITY)
-                                            ?: return@coroutineScope null
-                                    while (!current.completed) {
-                                        val update = withTimeoutOrNull(MT_PROTO_POLL_MS) { updates.receive() }
-                                        current = update ?: tdFileClient.resolveRemoteFile(remoteFileId) ?: current
-                                    }
-                                    current
-                                } finally {
-                                    watcher.cancel()
-                                }
-                            }
-                        } ?: return null
+                if (tdSession.readyClient() == null) {
+                    null
+                } else {
+                    downloadImageChunkWithMtproto(tdFileClient, remoteFileId, expectedBytes)
                 }
-                val file = File(state.localPath)
-                if (!file.isFile || file.length() != expectedBytes) return null
-                file.readBytes()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -310,8 +280,5 @@ class PreviewViewModel
             private const val MAX_WHOLE_BYTES = 48L * 1024 * 1024
             private const val INITIAL_BUFFER_BYTES = 256 * 1024L
             private const val MIN_BUF = 64 * 1024
-            private const val MT_PROTO_PRIORITY = 32
-            private const val MT_PROTO_TIMEOUT_MS = 60_000L
-            private const val MT_PROTO_POLL_MS = 1_000L
         }
     }

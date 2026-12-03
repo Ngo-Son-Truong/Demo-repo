@@ -2,6 +2,7 @@ package com.tgvault.app.core.tdlib
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import com.tgvault.app.BuildConfig
 import com.tgvault.app.core.crypto.TokenStore
 import com.tgvault.app.domain.repository.ConfigRepository
@@ -60,21 +61,29 @@ class TdSession
         @Volatile
         private var failedReason: String? = null
 
+        /** epoch sau đó mới được thử auth lại — tránh mỗi chunk ảnh lặp handshake 45s. */
+        @Volatile
+        private var nextAuthAttemptAt = 0L
+
         /** Lý do auth thất bại gần nhất (để UI/log chẩn đoán). */
         val lastError: String? get() = failedReason
 
         /**
          * Client đã auth sẵn sàng; null nếu tính năng tắt / thiếu api_id-hash / lỗi auth.
-         * Lần gọi đầu có thể chờ tới [AUTH_TIMEOUT_MS] (handshake MTProto + nhận khoá DC).
+         * Lần gọi đầu có thể chờ tới [AUTH_TIMEOUT_MS] (handshake MTProto + nhận khoá DC);
+         * sau một lần thất bại, các gọi kế tiếp trả null ngay trong [AUTH_RETRY_COOLDOWN_MS]
+         * (mỗi chunk của cùng bức ảnh không được quyền lặp lại handshake đầy đủ).
          */
         suspend fun readyClient(): TdlClient? {
             if (ready) return client
+            if (SystemClock.elapsedRealtime() < nextAuthAttemptAt) return null
             val cfg = configRepository.current()
             val apiId = cfg.tdlibApiId
             val apiHash = cfg.tdlibApiHash
             if (!cfg.tdlibEnabled || apiId == null || apiHash.isNullOrBlank()) return null
             return mutex.withLock {
                 if (ready) return@withLock client
+                if (SystemClock.elapsedRealtime() < nextAuthAttemptAt) return@withLock null
                 val c = client ?: newClient()
                 val done = CompletableDeferred<Boolean>()
                 pendingAuth = PendingAuth(apiId, apiHash, done)
@@ -84,6 +93,9 @@ class TdSession
                     // Dựng lại client mới cho lần thử sau (client cũ có thể kẹt trạng thái)
                     client = null
                     ready = false
+                    nextAuthAttemptAt = SystemClock.elapsedRealtime() + AUTH_RETRY_COOLDOWN_MS
+                } else if (ready) {
+                    nextAuthAttemptAt = 0L
                 }
                 if (ok) c else null
             }
@@ -94,6 +106,7 @@ class TdSession
             client = null
             ready = false
             failedReason = null
+            nextAuthAttemptAt = 0L
         }
 
         private class PendingAuth(
@@ -187,5 +200,8 @@ class TdSession
         private companion object {
             /** Handshake MTProto đầu tiên (tạo auth key với DC) có thể mất vài giây. */
             const val AUTH_TIMEOUT_MS = 45_000L
+
+            /** Sau khi auth thất bại, chờ mới thử lại — mỗi lần thử tốn tới 45s. */
+            const val AUTH_RETRY_COOLDOWN_MS = 30_000L
         }
     }
