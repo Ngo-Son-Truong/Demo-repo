@@ -43,64 +43,65 @@ class PreviewViewModelTest {
     }
 
     @Test
-    fun `unencrypted image preview loads without a node cipher`() = runBlocking {
-        val imageBytes = createPng()
-        val node =
-            Node(
-                id = "image-1",
-                parentId = null,
-                type = NodeType.FILE,
-                name = "photo.png",
-                nameNormalized = "photo.png",
-                mimeType = "image/png",
-                sizeBytes = imageBytes.size.toLong(),
-                sha256 = null,
-                chunkCount = 1,
-                chunkSize = imageBytes.size,
-                encrypted = false,
-                status = NodeStatus.READY,
-                createdAt = 0L,
-                modifiedAt = 0L,
-                trashedAt = null,
-                trashRootId = null,
-            )
-        val chunk =
-            ChunkEntity(
-                nodeId = node.id,
-                idx = 0,
-                plainSizeBytes = imageBytes.size.toLong(),
-                storedSizeBytes = imageBytes.size.toLong(),
-                tgChatId = 1L,
-                tgMessageId = 2L,
-                tgFileId = "file-id",
-                tgFileUniqueId = "unique-id",
-                sha256 = null,
-            )
-        val nodeRepository = mockk<NodeRepository>()
-        coEvery { nodeRepository.getNode(node.id) } returns node
-        val chunkDao = mockk<ChunkDao>()
-        coEvery { chunkDao.forNode(node.id) } returns listOf(chunk)
-        val gateway = mockk<TelegramGateway>()
-        coEvery { gateway.resolveFilePath("file-id") } returns "remote/path"
-        coEvery { gateway.download(any(), any<OutputStream>(), any(), any()) } coAnswers {
-            secondArg<OutputStream>().write(imageBytes)
+    fun `unencrypted image preview loads without a node cipher`() =
+        runBlocking {
+            val imageBytes = createPng()
+            val node =
+                Node(
+                    id = "image-1",
+                    parentId = null,
+                    type = NodeType.FILE,
+                    name = "photo.png",
+                    nameNormalized = "photo.png",
+                    mimeType = "image/png",
+                    sizeBytes = imageBytes.size.toLong(),
+                    sha256 = null,
+                    chunkCount = 1,
+                    chunkSize = imageBytes.size,
+                    encrypted = false,
+                    status = NodeStatus.READY,
+                    createdAt = 0L,
+                    modifiedAt = 0L,
+                    trashedAt = null,
+                    trashRootId = null,
+                )
+            val chunk =
+                ChunkEntity(
+                    nodeId = node.id,
+                    idx = 0,
+                    plainSizeBytes = imageBytes.size.toLong(),
+                    storedSizeBytes = imageBytes.size.toLong(),
+                    tgChatId = 1L,
+                    tgMessageId = 2L,
+                    tgFileId = "file-id",
+                    tgFileUniqueId = "unique-id",
+                    sha256 = null,
+                )
+            val nodeRepository = mockk<NodeRepository>()
+            coEvery { nodeRepository.getNode(node.id) } returns node
+            val chunkDao = mockk<ChunkDao>()
+            coEvery { chunkDao.forNode(node.id) } returns listOf(chunk)
+            val gateway = mockk<TelegramGateway>()
+            coEvery { gateway.resolveFilePath("file-id") } returns "remote/path"
+            coEvery { gateway.download(any(), any<OutputStream>(), any(), any()) } coAnswers {
+                secondArg<OutputStream>().write(imageBytes)
+            }
+            val gatewayHolder = GatewayHolder().apply { set(gateway) }
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val viewModel =
+                PreviewViewModel(
+                    savedStateHandle = SavedStateHandle(mapOf("nodeId" to node.id)),
+                    nodeRepository = nodeRepository,
+                    chunkDao = chunkDao,
+                    gatewayHolder = gatewayHolder,
+                    cryptoManager = mockk<CryptoManager>(relaxed = true),
+                    context = context,
+                )
+
+            val state = withTimeout(5_000) { viewModel.uiState.first { !it.loading } }
+
+            assertTrue(state.content is PreviewContent.Image)
         }
-        val gatewayHolder = GatewayHolder().apply { set(gateway) }
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val viewModel =
-            PreviewViewModel(
-                savedStateHandle = SavedStateHandle(mapOf("nodeId" to node.id)),
-                nodeRepository = nodeRepository,
-                chunkDao = chunkDao,
-                gatewayHolder = gatewayHolder,
-                cryptoManager = mockk<CryptoManager>(relaxed = true),
-                context = context,
-            )
-
-        val state = withTimeout(5_000) { viewModel.uiState.first { !it.loading } }
-
-        assertTrue(state.content is PreviewContent.Image)
-    }
 
     private fun createPng(): ByteArray {
         val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
