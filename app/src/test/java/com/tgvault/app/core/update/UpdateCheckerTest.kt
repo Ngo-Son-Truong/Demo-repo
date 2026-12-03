@@ -251,7 +251,7 @@ class UpdateCheckerTest {
         }
 
     @Test
-    fun `fallback web: bản cũ hơn → UpToDate`() =
+    fun `fallback web bản cũ hơn thì UpToDate`() =
         runTest {
             checker.releasesWebBaseUrl = server.url("").toString().removeSuffix("/")
             server.enqueue(MockResponse().setResponseCode(403))
