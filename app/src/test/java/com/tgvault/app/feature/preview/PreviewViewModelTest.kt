@@ -98,7 +98,7 @@ class PreviewViewModelTest {
                     gatewayHolder = gatewayHolder,
                     cryptoManager = mockk<CryptoManager>(relaxed = true),
                     tdSession = mockk(relaxed = true),
-                    tdFileClient = mockk(relaxed = true),
+                    tdFileClient = mockk<com.tgvault.app.core.tdlib.TdlFileClient>(relaxed = true),
                     galleryQueue = MediaGalleryQueue(),
                     context = context,
                 )

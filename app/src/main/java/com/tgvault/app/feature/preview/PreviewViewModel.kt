@@ -69,7 +69,7 @@ class PreviewViewModel
         private val gatewayHolder: GatewayHolder,
         private val cryptoManager: CryptoManager,
         private val tdSession: com.tgvault.app.core.tdlib.TdSession,
-        private val tdFileClient: com.tgvault.app.core.tdlib.TdFileClient,
+        private val tdFileClient: com.tgvault.app.core.tdlib.TdlFileClient,
         private val galleryQueue: MediaGalleryQueue,
         @ApplicationContext private val context: Context,
     ) : ViewModel() {
