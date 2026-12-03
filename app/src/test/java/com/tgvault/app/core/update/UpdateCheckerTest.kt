@@ -30,6 +30,8 @@ class UpdateCheckerTest {
         server.start()
         checker = UpdateChecker(json)
         checker.releasesBaseUrl = server.url("").toString().removeSuffix("/")
+        // Fallback web cũng trỏ vào mock — KHÔNG gọi github.com thật trong test
+        checker.releasesWebBaseUrl = server.url("").toString().removeSuffix("/")
     }
 
     @After
@@ -275,6 +277,41 @@ class UpdateCheckerTest {
             assertTrue(r is UpdateChecker.CheckResult.Failed)
             assertEquals(1, server.requestCount)
         }
+
+    @Test
+    fun `web200 không redirect vẫn lấy tag từ HTML`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(403))
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(
+                        "<html><head><meta property=\"og:url\" content=\"https://github.com/x/y/" +
+                            "releases/tag/v99.0.0\"/></head><body></body></html>",
+                    ),
+            )
+
+            val r = checker.checkDetailed()
+
+            assertTrue(r is UpdateChecker.CheckResult.Update)
+            assertEquals("99.0.0", (r as UpdateChecker.CheckResult.Update).info.versionName)
+            assertTrue(infoApk(r).endsWith("/releases/download/v99.0.0/tgvault-99.0.0.apk"))
+        }
+
+    @Test
+    fun `web200 không có tag → Failed chứ không báo đã mới nhất`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(403))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("<html>bất thường</html>"))
+
+            val r = checker.checkDetailed()
+
+            assertTrue(r is UpdateChecker.CheckResult.Failed)
+            assertTrue((r as UpdateChecker.CheckResult.Failed).reason.contains("web:"))
+        }
+
+    private fun infoApk(r: UpdateChecker.CheckResult): String =
+        (r as UpdateChecker.CheckResult.Update).info.apkUrl
 
     private fun releaseJson(
         tag: String,

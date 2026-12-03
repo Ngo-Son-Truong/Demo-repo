@@ -149,10 +149,19 @@ class UpdateChecker
                 if (resp.code == 404) return null
                 if (!resp.isSuccessful) throw java.io.IOException("trang releases HTTP ${resp.code}")
                 val finalUrl = resp.request.url.toString()
-                if (!finalUrl.contains("/releases/tag/")) return null
-                val tag = finalUrl.substringAfterLast('/')
+                val tag =
+                    if (finalUrl.contains("/releases/tag/")) {
+                        finalUrl.substringAfterLast('/')
+                    } else {
+                        // Không redirect (hoặc request vẫn là URL gốc) → lấy tag từ HTML
+                        // (og:url/canonical trên trang release đều chứa /releases/tag/vX.Y.Z)
+                        TAG_IN_HTML.find(resp.body?.string().orEmpty())?.groupValues?.get(1)
+                    }.orEmpty().removeSuffix("/")
+                // Không đọc được tag = trang lỗi/khác kỳ vọng → BÁO LỖI, đừng nói "đã mới nhất"
+                if (tag.isEmpty()) throw java.io.IOException("không tìm thấy tag release trên trang GitHub")
                 val version = tag.removePrefix("v").removePrefix("V")
-                if (version.isEmpty() || !isNewer(version, BuildConfig.VERSION_NAME)) return null
+                if (version.isEmpty()) throw java.io.IOException("tag release không hợp lệ")
+                if (!isNewer(version, BuildConfig.VERSION_NAME)) return null
                 UpdateInfo(
                     versionName = version,
                     // CI đặt tên APK theo version — không cần đọc trang HTML
@@ -257,6 +266,9 @@ class UpdateChecker
             private const val MAX_CHANGELOG_CHARS = 1500
             private const val DOWNLOAD_BUFFER = 64 * 1024
             private const val REASON_MAX_CHARS = 200
+
+            /** Tag release trong HTML trang GitHub (og:url / canonical / link). */
+            private val TAG_IN_HTML = Regex("releases/tag/(v[^\\"'?#<\\s]+)")
 
             /** So sánh semver đơn giản "1.2.3" — true nếu [remote] mới hơn [local]. */
             fun isNewer(
