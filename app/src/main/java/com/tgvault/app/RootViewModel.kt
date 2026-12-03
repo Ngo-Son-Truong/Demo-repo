@@ -65,9 +65,20 @@ class RootViewModel
         private val _updateCheckResult = MutableStateFlow<UpdateCheckResult?>(null)
         val updateCheckResult: StateFlow<UpdateCheckResult?> = _updateCheckResult.asStateFlow()
 
+        /** Lý do chi tiết khi FAILED (HTTP/rate-limit) — UI Cài đặt hiển thị kèm thông báo chung. */
+        private val _updateCheckReason = MutableStateFlow<String?>(null)
+        val updateCheckReason: StateFlow<String?> = _updateCheckReason.asStateFlow()
+
         fun consumeUpdateCheckResult() {
             _updateCheckResult.value = null
+            _updateCheckReason.value = null
         }
+
+        /** Lỗi trong lúc TẢI/CÀI bản cập nhật — dialog giữ mở để hiển thị và cho thử lại. */
+        enum class UpdateError { DOWNLOAD, INSTALL }
+
+        private val _updateError = MutableStateFlow<UpdateError?>(null)
+        val updateError: StateFlow<UpdateError?> = _updateError.asStateFlow()
 
         private data class UpdateCheckRequest(
             val manual: Boolean,
@@ -97,7 +108,10 @@ class RootViewModel
                     while (true) {
                         val currentRequest = nextRequest ?: break
                         nextRequest = null
-                        if (currentRequest.manual) _updateCheckResult.value = null
+                        if (currentRequest.manual) {
+                            _updateCheckResult.value = null
+                            _updateCheckReason.value = null
+                        }
                         runUpdateCheck(currentRequest)
                         nextRequest = pendingManualUpdateCheck
                         pendingManualUpdateCheck = null
@@ -114,7 +128,10 @@ class RootViewModel
                     ?: runCatching { configRepository.current().updateBetaChannel }
                         .getOrElse {
                             Timber.w(it, "không đọc được kênh cập nhật")
-                            if (request.manual) _updateCheckResult.value = UpdateCheckResult.FAILED
+                            if (request.manual) {
+                                _updateCheckReason.value = it.brief()
+                                _updateCheckResult.value = UpdateCheckResult.FAILED
+                            }
                             return
                         }
             val channel =
@@ -131,20 +148,25 @@ class RootViewModel
                 com.tgvault.app.core.update.UpdateChecker.CheckResult.UpToDate -> {
                     if (request.manual) _updateCheckResult.value = UpdateCheckResult.UP_TO_DATE
                 }
-                com.tgvault.app.core.update.UpdateChecker.CheckResult.Failed -> {
-                    if (request.manual) _updateCheckResult.value = UpdateCheckResult.FAILED
+                is com.tgvault.app.core.update.UpdateChecker.CheckResult.Failed -> {
+                    if (request.manual) {
+                        _updateCheckReason.value = result.reason
+                        _updateCheckResult.value = UpdateCheckResult.FAILED
+                    }
                 }
             }
         }
 
         fun dismissUpdate() {
             _updateInfo.value = null
+            _updateError.value = null
         }
 
         fun startUpdate() {
             val info = _updateInfo.value ?: return
             if (_updateProgress.value != null) return
             viewModelScope.launch {
+                _updateError.value = null
                 _updateProgress.value = 0f
                 val target = java.io.File(context.cacheDir, "updates/tgvault-${info.versionName}.apk")
                 val ok = updateChecker.downloadApk(info, target) { _updateProgress.value = it }
@@ -152,9 +174,16 @@ class RootViewModel
                 if (ok) {
                     _updateApkReady.value = target
                 } else {
-                    _updateInfo.value = null
+                    // GIỮ dialog + báo lỗi (trước đây dialog tự đóng, người dùng không rõ lý do)
+                    _updateError.value = UpdateError.DOWNLOAD
                 }
             }
+        }
+
+        /** Không mở được trình cài đặt — báo lỗi thay vì nuốt im lặng rồi đóng dialog. */
+        fun onInstallIntentFailed() {
+            _updateApkReady.value = null
+            _updateError.value = UpdateError.INSTALL
         }
 
         fun consumeUpdateApk() {
@@ -190,3 +219,7 @@ class RootViewModel
             return r
         }
     }
+
+/** Lý do lỗi ngắn gọn cho UI kiểm tra cập nhật (HTTP code / rate-limit / host). */
+private fun Throwable.brief(): String =
+    (message ?: this::class.simpleName ?: "unknown").take(120)

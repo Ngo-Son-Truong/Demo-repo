@@ -207,9 +207,11 @@ private fun UpdateDialog(rootViewModel: RootViewModel) {
     val info by rootViewModel.updateInfo.collectAsStateWithLifecycle()
     val progress by rootViewModel.updateProgress.collectAsStateWithLifecycle()
     val apkReady by rootViewModel.updateApkReady.collectAsStateWithLifecycle()
+    val error by rootViewModel.updateError.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // APK tải xong → mở trình cài đặt (hệ thống hỏi quyền "cài từ nguồn này" lần đầu)
+    // APK tải xong → mở trình cài đặt (hệ thống hỏi quyền "cài từ nguồn này" lần đầu).
+    // Chỉ consume khi startActivity THÀNH CÔNG — lỗi phải hiện trong dialog, không nuốt.
     LaunchedEffect(apkReady) {
         val apk = apkReady ?: return@LaunchedEffect
         val uri =
@@ -226,8 +228,11 @@ private fun UpdateDialog(rootViewModel: RootViewModel) {
                         android.content.Intent.FLAG_ACTIVITY_NEW_TASK,
                 )
             }
-        runCatching { context.startActivity(intent) }
-        rootViewModel.consumeUpdateApk()
+        if (runCatching { context.startActivity(intent) }.isSuccess) {
+            rootViewModel.consumeUpdateApk()
+        } else {
+            rootViewModel.onInstallIntentFailed()
+        }
     }
 
     val update = info ?: return
@@ -238,7 +243,18 @@ private fun UpdateDialog(rootViewModel: RootViewModel) {
         },
         text = {
             Column {
-                if (progress != null) {
+                if (error != null) {
+                    Text(
+                        androidx.compose.ui.res.stringResource(
+                            when (error) {
+                                RootViewModel.UpdateError.INSTALL -> R.string.update_error_install
+                                else -> R.string.update_error_download
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else if (progress != null) {
                     androidx.compose.material3.LinearProgressIndicator(
                         progress = { (progress ?: 0f).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth(),
@@ -262,7 +278,11 @@ private fun UpdateDialog(rootViewModel: RootViewModel) {
                 onClick = rootViewModel::startUpdate,
                 enabled = progress == null,
             ) {
-                Text(androidx.compose.ui.res.stringResource(R.string.update_now))
+                Text(
+                    androidx.compose.ui.res.stringResource(
+                        if (error != null) R.string.update_retry else R.string.update_now,
+                    ),
+                )
             }
         },
         dismissButton = {

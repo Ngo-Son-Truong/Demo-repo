@@ -188,6 +188,9 @@
     <string name="update_title">Có bản mới %1$s</string>
     <string name="update_now">Cập nhật</string>
     <string name="update_later">Để sau</string>
+    <string name="update_retry">Thử lại</string>
+    <string name="update_error_download">Tải bản cập nhật thất bại — kiểm tra mạng rồi bấm Cập nhật để thử lại</string>
+    <string name="update_error_install">Không mở được trình cài đặt — hãy cài thủ công từ GitHub Releases</string>
     <string name="set_update">Cập nhật</string>
     <string name="set_update_check">Kiểm tra cập nhật</string>
     <string name="set_update_current">Phiên bản hiện tại: %1$s</string>

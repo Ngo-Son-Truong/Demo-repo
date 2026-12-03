@@ -272,6 +272,7 @@ private fun UpdateSection(
 ) {
     val checking by rootViewModel.checkingUpdate.collectAsStateWithLifecycle()
     val result by rootViewModel.updateCheckResult.collectAsStateWithLifecycle()
+    val failReason by rootViewModel.updateCheckReason.collectAsStateWithLifecycle()
     val betaChannel = config?.updateBetaChannel == true
 
     // Kết quả kiểm tra thủ công tự ẩn sau vài giây
@@ -352,6 +353,15 @@ private fun UpdateSection(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // Lý do chi tiết (HTTP code / rate-limit / host) — giúp chẩn đoán khi lỗi lại xảy ra
+        if (r == RootViewModel.UpdateCheckResult.FAILED && !failReason.isNullOrBlank()) {
+            Text(
+                failReason.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
+            )
+        }
     }
 }
 

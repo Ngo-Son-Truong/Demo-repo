@@ -91,6 +91,8 @@ class UpdateCheckerTest {
     @Test
     fun `lỗi mạng trả null không ném`() =
         runTest {
+            // API 500 → fallback trang web cũng lỗi (500) → vẫn không ném, trả null
+            server.enqueue(MockResponse().setResponseCode(500))
             server.enqueue(MockResponse().setResponseCode(500))
             assertNull(checker.check())
         }
@@ -98,8 +100,12 @@ class UpdateCheckerTest {
     @Test
     fun `checkDetailed phân biệt lỗi mạng và đã mới nhất`() =
         runTest {
+            // API 500 + web 500 (fallback) → Failed kèm lý do
             server.enqueue(MockResponse().setResponseCode(500))
-            assertEquals(UpdateChecker.CheckResult.Failed, checker.checkDetailed())
+            server.enqueue(MockResponse().setResponseCode(500))
+            val failed = checker.checkDetailed()
+            assertTrue(failed is UpdateChecker.CheckResult.Failed)
+            assertTrue((failed as UpdateChecker.CheckResult.Failed).reason.contains("API:"))
 
             server.enqueue(
                 MockResponse()
@@ -203,6 +209,71 @@ class UpdateCheckerTest {
             assertTrue(progresses.isNotEmpty())
             assertEquals(1f, progresses.last(), 0.001f)
             target.delete()
+        }
+
+    @Test
+    fun `API bị chặn 403 → fallback trang web GitHub lấy bản mới`() =
+        runTest {
+            checker.releasesWebBaseUrl = server.url("").toString().removeSuffix("/")
+            server.enqueue(MockResponse().setResponseCode(403).setBody("{\"message\":\"rate limited\"}"))
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(302)
+                    .setHeader("Location", server.url("/releases/tag/v99.0.0").toString()),
+            )
+            server.enqueue(MockResponse().setResponseCode(200))
+
+            val r = checker.checkDetailed()
+
+            assertTrue(r is UpdateChecker.CheckResult.Update)
+            val info = (r as UpdateChecker.CheckResult.Update).info
+            assertEquals("99.0.0", info.versionName)
+            assertEquals(
+                "${checker.releasesWebBaseUrl}/releases/download/v99.0.0/tgvault-99.0.0.apk",
+                info.apkUrl,
+            )
+            assertEquals(0L, info.sizeBytes)
+        }
+
+    @Test
+    fun `API 403 và web cũng lỗi → Failed kèm lý do`() =
+        runTest {
+            checker.releasesWebBaseUrl = server.url("").toString().removeSuffix("/")
+            server.enqueue(MockResponse().setResponseCode(403))
+            server.enqueue(MockResponse().setResponseCode(500))
+
+            val r = checker.checkDetailed()
+
+            assertTrue(r is UpdateChecker.CheckResult.Failed)
+            val reason = (r as UpdateChecker.CheckResult.Failed).reason
+            assertTrue(reason.contains("API:"))
+            assertTrue(reason.contains("web:"))
+        }
+
+    @Test
+    fun `fallback web: bản cũ hơn → UpToDate`() =
+        runTest {
+            checker.releasesWebBaseUrl = server.url("").toString().removeSuffix("/")
+            server.enqueue(MockResponse().setResponseCode(403))
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(302)
+                    .setHeader("Location", server.url("/releases/tag/v0.0.1").toString()),
+            )
+            server.enqueue(MockResponse().setResponseCode(200))
+
+            assertEquals(UpdateChecker.CheckResult.UpToDate, checker.checkDetailed())
+        }
+
+    @Test
+    fun `kênh beta khi API lỗi → Failed, không fallback web`() =
+        runTest {
+            server.enqueue(MockResponse().setResponseCode(403))
+
+            val r = checker.checkDetailed(UpdateChecker.Channel.BETA)
+
+            assertTrue(r is UpdateChecker.CheckResult.Failed)
+            assertEquals(1, server.requestCount)
         }
 
     private fun releaseJson(

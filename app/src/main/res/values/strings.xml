@@ -188,6 +188,9 @@
     <string name="update_title">New version %1$s available</string>
     <string name="update_now">Update</string>
     <string name="update_later">Later</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_error_download">Download failed — check your connection, then tap Update to retry</string>
+    <string name="update_error_install">Couldn’t start the installer — install manually from GitHub Releases</string>
     <string name="set_update">Updates</string>
     <string name="set_update_check">Check for updates</string>
     <string name="set_update_current">Current version: %1$s</string>

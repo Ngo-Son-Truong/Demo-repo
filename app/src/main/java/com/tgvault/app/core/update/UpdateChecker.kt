@@ -42,6 +42,10 @@ class UpdateChecker
         @Volatile
         internal var releasesBaseUrl: String = DEFAULT_RELEASES_BASE_URL
 
+        /** Test override — trang GitHub web dùng khi API rate-limit/mạng lỗi (xem [fetchLatest]). */
+        @Volatile
+        internal var releasesWebBaseUrl: String = DEFAULT_RELEASES_WEB_URL
+
         data class UpdateInfo(
             val versionName: String,
             val apkUrl: String,
@@ -60,7 +64,10 @@ class UpdateChecker
 
             data object UpToDate : CheckResult
 
-            data object Failed : CheckResult
+            /** [reason] ngắn gọn (HTTP code / rate-limit / host) để UI hiển thị khi kiểm tra thủ công. */
+            data class Failed(
+                val reason: String,
+            ) : CheckResult
         }
 
         /** null = không có bản mới / lỗi mạng / không có asset APK. Không bao giờ ném. */
@@ -76,12 +83,31 @@ class UpdateChecker
                         },
                         onFailure = {
                             Timber.w(it, "kiểm tra cập nhật thất bại")
-                            CheckResult.Failed
+                            CheckResult.Failed(it.brief())
                         },
                     )
             }
 
+        /**
+         * Kênh chính thức: thử api.github.com trước; nếu API lỗi (rate-limit 60 request/giờ
+         * trên IP di động dùng chung, mạng chặn host…) → fallback sang trang GitHub web
+         * (github.com KHÔNG dính rate-limit của API) — OkHttp tự theo redirect tới
+         * /releases/tag/vX.Y.Z, APK ghép theo tên cố định CI đặt. Kênh Beta không có
+         * fallback (trang danh sách phức tạp hơn, chỉ dùng API).
+         */
         private fun fetchLatest(channel: Channel): UpdateInfo? {
+            val apiResult = runCatching { fetchFromApi(channel) }
+            val apiFailure = apiResult.exceptionOrNull()
+            if (apiFailure == null) return apiResult.getOrNull()
+            if (channel == Channel.BETA) throw apiFailure
+            Timber.w(apiFailure, "API GitHub lỗi — thử trang releases trên github.com")
+            val webResult = runCatching { fetchFromWebLatest() }
+            val webFailure = webResult.exceptionOrNull()
+            if (webFailure == null) return webResult.getOrNull()
+            throw java.io.IOException("API: ${apiFailure.brief()}; web: ${webFailure.brief()}")
+        }
+
+        private fun fetchFromApi(channel: Channel): UpdateInfo? {
             val url =
                 when (channel) {
                     Channel.STABLE -> "$releasesBaseUrl/releases/latest"
@@ -93,10 +119,7 @@ class UpdateChecker
                     .url(url)
                     .header("Accept", "application/vnd.github+json")
                     .header("X-GitHub-Api-Version", "2022-11-28")
-                    .header(
-                        "User-Agent",
-                        "TgVault-Android/${BuildConfig.VERSION_NAME} (https://github.com/Ngo-Son-Truong/TgVault)",
-                    )
+                    .header("User-Agent", userAgent())
                     .build()
             return client.newCall(request).execute().use { resp ->
                 if (!resp.isSuccessful) {
@@ -112,6 +135,40 @@ class UpdateChecker
                 }
             }
         }
+
+        /** Fallback STABLE qua trang web — KHÔNG parse HTML: lấy tag từ URL sau redirect. */
+        private fun fetchFromWebLatest(): UpdateInfo? {
+            val request =
+                Request
+                    .Builder()
+                    .url("$releasesWebBaseUrl/releases/latest")
+                    .header("User-Agent", userAgent())
+                    .build()
+            return client.newCall(request).execute().use { resp ->
+                // Không có release chính thức nào → coi như chưa có bản mới (không phải lỗi)
+                if (resp.code == 404) return null
+                if (!resp.isSuccessful) throw java.io.IOException("trang releases HTTP ${resp.code}")
+                val finalUrl = resp.request.url.toString()
+                if (!finalUrl.contains("/releases/tag/")) return null
+                val tag = finalUrl.substringAfterLast('/')
+                val version = tag.removePrefix("v").removePrefix("V")
+                if (version.isEmpty() || !isNewer(version, BuildConfig.VERSION_NAME)) return null
+                UpdateInfo(
+                    versionName = version,
+                    // CI đặt tên APK theo version — không cần đọc trang HTML
+                    apkUrl = "$releasesWebBaseUrl/releases/download/$tag/tgvault-$version.apk",
+                    changelog = "",
+                    sizeBytes = 0L,
+                )
+            }
+        }
+
+        private fun userAgent(): String =
+            "TgVault-Android/${BuildConfig.VERSION_NAME} (https://github.com/Ngo-Son-Truong/TgVault)"
+
+        /** Lý do lỗi ngắn gọn, không vượt quá [REASON_MAX_CHARS] ký tự cho UI. */
+        private fun Throwable.brief(): String =
+            (message ?: this::class.simpleName ?: "unknown").take(REASON_MAX_CHARS)
 
         /** Beta: danh sách release (mới nhất xếp trước) — lấy cái đầu tiên dùng được
          *  (có asset .apk + version mới hơn); bỏ qua release không có APK như ci-debug. */
@@ -193,10 +250,14 @@ class UpdateChecker
             const val DEFAULT_RELEASES_BASE_URL =
                 "https://api.github.com/repositories/1436856939"
 
+            /** Trang GitHub web — fallback khi api.github.com lỗi/rate-limit (xem [fetchLatest]). */
+            const val DEFAULT_RELEASES_WEB_URL = "https://github.com/Ngo-Son-Truong/TgVault"
+
             /** Beta nhìn 10 release gần nhất để bỏ qua các release không có APK. */
             private const val BETA_LIST_LIMIT = 10
             private const val MAX_CHANGELOG_CHARS = 1500
             private const val DOWNLOAD_BUFFER = 64 * 1024
+            private const val REASON_MAX_CHARS = 200
 
             /** So sánh semver đơn giản "1.2.3" — true nếu [remote] mới hơn [local]. */
             fun isNewer(
