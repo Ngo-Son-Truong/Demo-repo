@@ -68,6 +68,14 @@ class RootViewModel
             _updateCheckResult.value = null
         }
 
+        private data class UpdateCheckRequest(
+            val manual: Boolean,
+            val betaChannel: Boolean?,
+        )
+
+        /** A manual channel choice must not disappear behind an automatic startup check. */
+        private var pendingManualUpdateCheck: UpdateCheckRequest? = null
+
         /**
          * Kiểm tra cập nhật. manual=true (nút trong Cài đặt): không có bản mới cũng báo
          * kết quả để người dùng biết; có bản mới → [updateInfo] → dialog hiện (MainActivity).
@@ -76,29 +84,55 @@ class RootViewModel
             manual: Boolean = false,
             betaChannel: Boolean? = null,
         ) {
-            if (_checkingUpdate.value) return
+            val request = UpdateCheckRequest(manual, betaChannel)
+            if (_checkingUpdate.value) {
+                if (manual) pendingManualUpdateCheck = request
+                return
+            }
             viewModelScope.launch {
                 _checkingUpdate.value = true
-                val beta = betaChannel ?: configRepository.current().updateBetaChannel
-                val channel =
-                    if (beta) {
-                        com.tgvault.app.core.update.UpdateChecker.Channel.BETA
-                    } else {
-                        com.tgvault.app.core.update.UpdateChecker.Channel.STABLE
+                try {
+                    var nextRequest: UpdateCheckRequest? = request
+                    while (true) {
+                        val currentRequest = nextRequest ?: break
+                        nextRequest = null
+                        if (currentRequest.manual) _updateCheckResult.value = null
+                        runUpdateCheck(currentRequest)
+                        nextRequest = pendingManualUpdateCheck
+                        pendingManualUpdateCheck = null
                     }
-                when (val r = updateChecker.checkDetailed(channel)) {
-                    is com.tgvault.app.core.update.UpdateChecker.CheckResult.Update -> {
-                        Timber.i("có bản mới: %s", r.info.versionName)
-                        _updateInfo.value = r.info
-                    }
-                    com.tgvault.app.core.update.UpdateChecker.CheckResult.UpToDate -> {
-                        if (manual) _updateCheckResult.value = UpdateCheckResult.UP_TO_DATE
-                    }
-                    com.tgvault.app.core.update.UpdateChecker.CheckResult.Failed -> {
-                        if (manual) _updateCheckResult.value = UpdateCheckResult.FAILED
-                    }
+                } finally {
+                    _checkingUpdate.value = false
                 }
-                _checkingUpdate.value = false
+            }
+        }
+
+        private suspend fun runUpdateCheck(request: UpdateCheckRequest) {
+            val beta =
+                request.betaChannel ?:
+                    runCatching { configRepository.current().updateBetaChannel }
+                        .getOrElse {
+                            Timber.w(it, "không đọc được kênh cập nhật")
+                            if (request.manual) _updateCheckResult.value = UpdateCheckResult.FAILED
+                            return
+                        }
+            val channel =
+                if (beta) {
+                    com.tgvault.app.core.update.UpdateChecker.Channel.BETA
+                } else {
+                    com.tgvault.app.core.update.UpdateChecker.Channel.STABLE
+                }
+            when (val result = updateChecker.checkDetailed(channel)) {
+                is com.tgvault.app.core.update.UpdateChecker.CheckResult.Update -> {
+                    Timber.i("có bản mới: %s", result.info.versionName)
+                    _updateInfo.value = result.info
+                }
+                com.tgvault.app.core.update.UpdateChecker.CheckResult.UpToDate -> {
+                    if (request.manual) _updateCheckResult.value = UpdateCheckResult.UP_TO_DATE
+                }
+                com.tgvault.app.core.update.UpdateChecker.CheckResult.Failed -> {
+                    if (request.manual) _updateCheckResult.value = UpdateCheckResult.FAILED
+                }
             }
         }
 
