@@ -167,8 +167,7 @@ class UpdateChecker
             "TgVault-Android/${BuildConfig.VERSION_NAME} (https://github.com/Ngo-Son-Truong/TgVault)"
 
         /** Lý do lỗi ngắn gọn, không vượt quá [REASON_MAX_CHARS] ký tự cho UI. */
-        private fun Throwable.brief(): String =
-            (message ?: this::class.simpleName ?: "unknown").take(REASON_MAX_CHARS)
+        private fun Throwable.brief(): String = (message ?: this::class.simpleName ?: "unknown").take(REASON_MAX_CHARS)
 
         /** Beta: danh sách release (mới nhất xếp trước) — lấy cái đầu tiên dùng được
          *  (có asset .apk + version mới hơn); bỏ qua release không có APK như ci-debug. */

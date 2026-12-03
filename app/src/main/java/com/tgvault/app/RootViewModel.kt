@@ -221,5 +221,4 @@ class RootViewModel
     }
 
 /** Lý do lỗi ngắn gọn cho UI kiểm tra cập nhật (HTTP code / rate-limit / host). */
-private fun Throwable.brief(): String =
-    (message ?: this::class.simpleName ?: "unknown").take(120)
+private fun Throwable.brief(): String = (message ?: this::class.simpleName ?: "unknown").take(120)
