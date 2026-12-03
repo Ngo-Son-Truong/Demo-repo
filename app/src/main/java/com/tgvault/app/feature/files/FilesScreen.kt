@@ -115,6 +115,7 @@ fun FilesScreen(
     onOpenFile: (Node) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(state.nodes) { viewModel.updateMediaGallery(state.nodes) }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
 

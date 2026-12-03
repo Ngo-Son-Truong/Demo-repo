@@ -97,6 +97,9 @@ class PreviewViewModelTest {
                     chunkDao = chunkDao,
                     gatewayHolder = gatewayHolder,
                     cryptoManager = mockk<CryptoManager>(relaxed = true),
+                    tdSession = mockk(relaxed = true),
+                    tdFileClient = mockk(relaxed = true),
+                    galleryQueue = MediaGalleryQueue(),
                     context = context,
                 )
 

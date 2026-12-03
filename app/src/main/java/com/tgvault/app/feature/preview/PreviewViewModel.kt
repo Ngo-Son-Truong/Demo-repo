@@ -18,12 +18,15 @@ import com.tgvault.app.domain.model.NodeStatus
 import com.tgvault.app.domain.repository.NodeRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -65,6 +68,9 @@ class PreviewViewModel
         private val chunkDao: ChunkDao,
         private val gatewayHolder: GatewayHolder,
         private val cryptoManager: CryptoManager,
+        private val tdSession: com.tgvault.app.core.tdlib.TdSession,
+        private val tdFileClient: com.tgvault.app.core.tdlib.TdFileClient,
+        private val galleryQueue: MediaGalleryQueue,
         @ApplicationContext private val context: Context,
     ) : ViewModel() {
         private val nodeId: String = checkNotNull(savedStateHandle["nodeId"])
@@ -162,21 +168,62 @@ class PreviewViewModel
             return if (failed) null else out.toByteArray() to truncated
         }
 
+        private suspend fun downloadWithMtproto(
+            remoteFileId: String,
+            expectedBytes: Long,
+        ): ByteArray? {
+            if (expectedBytes > MAX_WHOLE_BYTES) return null
+            return try {
+                if (tdSession.readyClient() == null) return null
+                val resolved = tdFileClient.resolveRemoteFile(remoteFileId) ?: return null
+                var state = resolved
+                if (!state.completed) {
+                    state = tdFileClient.startDownload(state.fileId, 0L, MT_PROTO_PRIORITY) ?: return null
+                    if (!state.completed) {
+                        state = withTimeout(MT_PROTO_TIMEOUT_MS) {
+                            tdFileClient.watchFile(state.fileId).first { it.completed }
+                        }
+                    }
+                }
+                val file = File(state.localPath)
+                if (!file.isFile || file.length() != expectedBytes) return null
+                file.readBytes()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        fun adjacentMedia(direction: Int): Node? = galleryQueue.adjacent(nodeId, direction)
+
+        fun galleryPosition(): MediaGalleryPosition? = galleryQueue.position(nodeId)
+
         private suspend fun fetchChunkPlain(
             node: Node,
             chunk: ChunkEntity,
             cipher: NodeCipher?,
         ): ByteArray? {
-            val gateway = runCatching { gatewayHolder.current() }.getOrNull() ?: return null
             val fileId = chunk.tgFileId ?: return null
-            val path = gateway.resolveFilePath(fileId)
-            val raw = ByteArrayOutputStream(chunk.storedSizeBytes.toInt().coerceAtLeast(MIN_BUF))
-            gateway.download(path, raw, null)
-            if (raw.size() != chunk.storedSizeBytes.toInt()) return null
-            if (cipher == null) return raw.toByteArray()
+            val rawBytes = if (!node.encrypted) downloadWithMtproto(fileId, chunk.storedSizeBytes) else null
+            val raw =
+                rawBytes ?: try {
+                    val gateway = gatewayHolder.current()
+                    val path = gateway.resolveFilePath(fileId)
+                    val output =
+                        ByteArrayOutputStream(chunk.storedSizeBytes.toInt().coerceAtLeast(MIN_BUF))
+                    gateway.download(path, output, null)
+                    output.toByteArray()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    return null
+                }
+            if (raw.size != chunk.storedSizeBytes.toInt()) return null
+            if (cipher == null) return raw
             val aad = CryptoScheme.chunkAad(node.id, chunk.idx, node.chunkCount)
             val out = ByteArrayOutputStream(chunk.plainSizeBytes.toInt().coerceAtLeast(MIN_BUF))
-            cipher.newDecryptingStream(ByteArrayInputStream(raw.toByteArray()), aad).use { dec ->
+            cipher.newDecryptingStream(ByteArrayInputStream(raw), aad).use { dec ->
                 dec.copyTo(out)
             }
             if (out.size() != chunk.plainSizeBytes.toInt()) return null
@@ -241,5 +288,7 @@ class PreviewViewModel
             private const val MAX_WHOLE_BYTES = 48L * 1024 * 1024
             private const val INITIAL_BUFFER_BYTES = 256 * 1024L
             private const val MIN_BUF = 64 * 1024
+            private const val MT_PROTO_PRIORITY = 32
+            private const val MT_PROTO_TIMEOUT_MS = 60_000L
         }
     }

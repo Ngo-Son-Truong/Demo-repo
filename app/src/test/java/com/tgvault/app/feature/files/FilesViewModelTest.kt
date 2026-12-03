@@ -57,6 +57,7 @@ class FilesViewModelTest {
                     nodeRepository = nodeRepository,
                     transferRepository = mockk<TransferRepository>(relaxed = true),
                     transferScheduler = mockk<TransferScheduler>(relaxed = true),
+                    galleryQueue = com.tgvault.app.feature.preview.MediaGalleryQueue(),
                     configRepository = configRepository,
                     savedStateHandle = SavedStateHandle(),
                 )

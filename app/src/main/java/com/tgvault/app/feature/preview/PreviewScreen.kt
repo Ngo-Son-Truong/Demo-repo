@@ -73,6 +73,7 @@ import java.io.File
 @Composable
 fun PreviewScreen(
     onBack: () -> Unit,
+    onNavigateMedia: (Node) -> Unit = {},
     viewModel: PreviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -83,7 +84,13 @@ fun PreviewScreen(
         if (imageNode != null) {
             if (!state.loading) {
                 if (state.error == null) {
-                    ImmersiveImageViewer(imageContent.bitmap, imageNode, onBack)
+                    ImmersiveImageViewer(
+                        imageContent.bitmap,
+                        imageNode,
+                        onBack,
+                        viewModel.galleryPosition()?.let { "${it.index} / ${it.total}" } ?: "1 / 1",
+                        { direction -> viewModel.adjacentMedia(direction)?.let(onNavigateMedia) },
+                    )
                     return
                 }
             }
@@ -142,7 +149,7 @@ private fun ImagePreview(
     node: Node?,
     onBack: () -> Unit,
 ) {
-    ImmersiveImageViewer(bitmap, node, onBack)
+    ImmersiveImageViewer(bitmap, node, onBack, "1 / 1", {})
 }
 
 @Composable
@@ -150,9 +157,12 @@ private fun ImmersiveImageViewer(
     bitmap: Bitmap,
     node: Node?,
     onBack: () -> Unit,
+    positionLabel: String,
+    onSwipe: (Int) -> Unit,
 ) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    var swipeDistance by remember { mutableFloatStateOf(0f) }
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFF0C0E15)),
         contentAlignment = Alignment.Center,
@@ -167,7 +177,17 @@ private fun ImmersiveImageViewer(
                     .pointerInput(Unit) {
                         detectTransformGestures { _, pan, zoom, _ ->
                             scale = (scale * zoom).coerceIn(1f, 6f)
-                            offset = if (scale > 1f) offset + pan else Offset.Zero
+                            if (scale <= 1f) {
+                                swipeDistance += pan.x
+                                if (swipeDistance > 120f || swipeDistance < -120f) {
+                                    onSwipe(if (swipeDistance < 0f) 1 else -1)
+                                    swipeDistance = 0f
+                                }
+                                offset = Offset.Zero
+                            } else {
+                                swipeDistance = 0f
+                                offset += pan
+                            }
                         }
                     }
                     .pointerInput(Unit) {
@@ -233,7 +253,7 @@ private fun ImmersiveImageViewer(
                     modifier = Modifier.liquidGlass(CircleShape, elevation = 1.dp),
                 ) {
                     Text(
-                        "1 / 1",
+                        positionLabel,
                         style = TgTextStyles.monoSm,
                         modifier = Modifier.padding(horizontal = Spacing.x3, vertical = Spacing.x2),
                     )
@@ -259,7 +279,7 @@ private fun ImmersiveImageViewer(
                     modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)),
                 )
                 Spacer(Modifier.width(Spacing.x2))
-                Text("1 / 1", style = TgTextStyles.monoSm)
+                Text(positionLabel, style = TgTextStyles.monoSm)
                 Spacer(Modifier.width(Spacing.x2))
                 val zoomOutDescription = stringResource(R.string.preview_zoom_out)
                 val resetZoomDescription = stringResource(R.string.preview_reset_zoom)

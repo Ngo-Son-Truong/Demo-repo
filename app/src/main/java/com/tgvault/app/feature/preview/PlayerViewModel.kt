@@ -48,6 +48,7 @@ class PlayerViewModel
         private val cryptoManager: com.tgvault.app.core.crypto.CryptoManager,
         private val tdSession: com.tgvault.app.core.tdlib.TdSession,
         private val tdlFileClient: com.tgvault.app.core.tdlib.TdlFileClient,
+        private val galleryQueue: MediaGalleryQueue,
         @ApplicationContext private val context: Context,
     ) : ViewModel() {
         private val nodeId: String = checkNotNull(savedStateHandle["nodeId"])
@@ -62,6 +63,10 @@ class PlayerViewModel
         init {
             loadAndPrepare()
         }
+
+        fun adjacentMedia(direction: Int): Node? = galleryQueue.adjacent(nodeId, direction)
+
+        fun galleryPosition(): MediaGalleryPosition? = galleryQueue.position(nodeId)
 
         private fun loadAndPrepare() {
             viewModelScope.launch {

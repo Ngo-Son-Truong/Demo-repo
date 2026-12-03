@@ -10,6 +10,7 @@ import com.tgvault.app.R
 import com.tgvault.app.core.common.NameNormalizer
 import com.tgvault.app.core.util.FileUtils
 import com.tgvault.app.data.transfer.TransferScheduler
+import com.tgvault.app.feature.preview.MediaGalleryQueue
 import com.tgvault.app.domain.model.FolderStat
 import com.tgvault.app.domain.model.Node
 import com.tgvault.app.domain.model.NodeSort
@@ -101,6 +102,7 @@ class FilesViewModel
         private val nodeRepository: NodeRepository,
         private val transferRepository: TransferRepository,
         private val transferScheduler: TransferScheduler,
+        private val galleryQueue: MediaGalleryQueue,
         configRepository: com.tgvault.app.domain.repository.ConfigRepository,
         private val savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
@@ -109,6 +111,16 @@ class FilesViewModel
 
         /** StateFlow nguồn (breadcrumbs lồng vòng lặp DB) — uiState public là bản giàu node. */
         private val core = _uiState.asStateFlow()
+
+        fun updateMediaGallery(nodes: List<Node>) {
+            galleryQueue.replace(
+                nodes.filter { node ->
+                    !node.isFolder && node.status == com.tgvault.app.domain.model.NodeStatus.READY &&
+                        FileUtils.mimeKind(node.mimeType) in
+                        setOf(FileUtils.MimeKind.IMAGE, FileUtils.MimeKind.VIDEO)
+                },
+            )
+        }
 
         val uiState: StateFlow<FilesUiState> =
             combine(

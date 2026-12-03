@@ -4,6 +4,7 @@ package com.tgvault.app.feature.preview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +71,7 @@ import com.tgvault.app.core.designsystem.components.TgPrimaryButton
 import com.tgvault.app.core.designsystem.liquidBackdrop
 import com.tgvault.app.core.designsystem.liquidGlass
 import com.tgvault.app.core.util.FileUtils
+import com.tgvault.app.domain.model.Node
 import kotlinx.coroutines.delay
 
 /** Video stream player with floating Liquid Glass transport chrome; audio keeps native controls. */
@@ -76,6 +79,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun PlayerScreen(
     onBack: () -> Unit,
+    onNavigateMedia: (Node) -> Unit = {},
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -89,6 +93,8 @@ fun PlayerScreen(
                         fileName = state.node?.name.orEmpty(),
                         sizeBytes = state.node?.sizeBytes ?: 0L,
                         onBack = onBack,
+                        positionLabel = viewModel.galleryPosition()?.let { "${it.index} / ${it.total}" } ?: "1 / 1",
+                        onSwipe = { direction -> viewModel.adjacentMedia(direction)?.let(onNavigateMedia) },
                     )
                     return
                 }
@@ -186,6 +192,8 @@ private fun ImmersiveVideoViewer(
     fileName: String,
     sizeBytes: Long,
     onBack: () -> Unit,
+    positionLabel: String,
+    onSwipe: (Int) -> Unit,
 ) {
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
     var controlsVisible by remember(player) { mutableStateOf(true) }
@@ -215,10 +223,22 @@ private fun ImmersiveVideoViewer(
     val progress = if (durationMs > 0L) positionMs.toFloat() / durationMs else 0f
     Box(Modifier.fillMaxSize().background(Color(0xFF0C0E15))) {
         PlayerAndroidView(player, Modifier.fillMaxSize(), useController = false)
+        var dragDistance by remember(player) { mutableFloatStateOf(0f) }
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable { controlsVisible = !controlsVisible },
+                .clickable { controlsVisible = !controlsVisible }
+                .pointerInput(player) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragDistance = 0f },
+                        onHorizontalDrag = { _, amount -> dragDistance += amount },
+                        onDragEnd = {
+                            if (dragDistance > 90f) onSwipe(-1)
+                            else if (dragDistance < -90f) onSwipe(1)
+                            dragDistance = 0f
+                        },
+                    )
+                },
         )
         if (controlsVisible) {
             Surface(
@@ -274,7 +294,7 @@ private fun ImmersiveVideoViewer(
                             )
                             Spacer(Modifier.width(Spacing.x1))
                             Text(
-                                stringResource(R.string.player_video_label),
+                                "${stringResource(R.string.player_video_label)} · $positionLabel",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )

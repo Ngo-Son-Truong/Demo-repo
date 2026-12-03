@@ -89,13 +89,45 @@ fun TgVaultNavHost() {
                 route = "player/{nodeId}",
                 arguments = listOf(navArgument("nodeId") { type = NavType.StringType }),
             ) {
-                PlayerScreen(onBack = { navController.popBackStack() })
+                PlayerScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigateMedia = { node ->
+                        val route =
+                            if (FileUtils.mimeKind(node.mimeType) == FileUtils.MimeKind.VIDEO) {
+                                "player/${node.id}"
+                            } else {
+                                "preview/${node.id}"
+                            }
+                        navController.navigate(route) {
+                            navController.currentBackStackEntry?.destination?.id?.let { destinationId ->
+                                popUpTo(destinationId) { inclusive = true }
+                            }
+                            launchSingleTop = true
+                        }
+                    },
+                )
             }
             composable(
                 route = "preview/{nodeId}",
                 arguments = listOf(navArgument("nodeId") { type = NavType.StringType }),
             ) {
-                PreviewScreen(onBack = { navController.popBackStack() })
+                PreviewScreen(
+                    onBack = { navController.popBackStack() },
+                    onNavigateMedia = { node ->
+                        val route =
+                            if (FileUtils.mimeKind(node.mimeType) == FileUtils.MimeKind.VIDEO) {
+                                "player/${node.id}"
+                            } else {
+                                "preview/${node.id}"
+                            }
+                        navController.navigate(route) {
+                            navController.currentBackStackEntry?.destination?.id?.let { destinationId ->
+                                popUpTo(destinationId) { inclusive = true }
+                            }
+                            launchSingleTop = true
+                        }
+                    },
+                )
             }
             composable(TopLevelDestination.TRASH.route) { TrashScreen() }
             composable(TopLevelDestination.TRANSFERS.route) { TransfersScreen() }
