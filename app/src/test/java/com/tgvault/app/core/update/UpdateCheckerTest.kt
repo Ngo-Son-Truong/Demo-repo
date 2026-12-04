@@ -279,6 +279,22 @@ class UpdateCheckerTest {
         }
 
     @Test
+    fun `API 404 và web 404 → Failed kèm lý do, không báo đã mới nhất`() =
+        runTest {
+            // Repo riêng tư: API unauthenticated → 404, trang web cũng 404.
+            server.enqueue(MockResponse().setResponseCode(404))
+            server.enqueue(MockResponse().setResponseCode(404))
+
+            val r = checker.checkDetailed()
+
+            assertTrue(r is UpdateChecker.CheckResult.Failed)
+            val reason = (r as UpdateChecker.CheckResult.Failed).reason
+            assertTrue(reason.contains("API:"))
+            assertTrue(reason.contains("web:"))
+            assertTrue(reason.contains("404"))
+        }
+
+    @Test
     fun `web200 không redirect vẫn lấy tag từ HTML`() =
         runTest {
             server.enqueue(MockResponse().setResponseCode(403))

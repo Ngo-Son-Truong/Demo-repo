@@ -92,8 +92,9 @@ class UpdateChecker
          * Kênh chính thức: thử api.github.com trước; nếu API lỗi (rate-limit 60 request/giờ
          * trên IP di động dùng chung, mạng chặn host…) → fallback sang trang GitHub web
          * (github.com KHÔNG dính rate-limit của API) — OkHttp tự theo redirect tới
-         * /releases/tag/vX.Y.Z, APK ghép theo tên cố định CI đặt. Kênh Beta không có
-         * fallback (trang danh sách phức tạp hơn, chỉ dùng API).
+         * /releases/tag/vX.Y.Z, APK ghép theo tên cố định CI đặt. Web 404 = không xác
+         * nhận được (repo riêng tư?) → báo Failed, không bao giờ nói "đã mới nhất".
+         * Kênh Beta không có fallback (trang danh sách phức tạp hơn, chỉ dùng API).
          */
         private fun fetchLatest(channel: Channel): UpdateInfo? {
             val apiResult = runCatching { fetchFromApi(channel) }
@@ -123,10 +124,14 @@ class UpdateChecker
                     .build()
             return client.newCall(request).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    val remaining = resp.header("X-RateLimit-Remaining") ?: "unknown"
-                    throw java.io.IOException(
-                        "GitHub releases API HTTP ${resp.code} (rate limit remaining: $remaining)",
-                    )
+                    val rateInfo =
+                        if (resp.code == 403) {
+                            val remaining = resp.header("X-RateLimit-Remaining") ?: "unknown"
+                            " (rate limit remaining: $remaining)"
+                        } else {
+                            ""
+                        }
+                    throw java.io.IOException("GitHub releases API HTTP ${resp.code}$rateInfo")
                 }
                 val body = resp.body?.string() ?: throw java.io.IOException("releases API body rỗng")
                 when (channel) {
@@ -145,8 +150,11 @@ class UpdateChecker
                     .header("User-Agent", userAgent())
                     .build()
             return client.newCall(request).execute().use { resp ->
-                // Không có release chính thức nào → coi như chưa có bản mới (không phải lỗi)
-                if (resp.code == 404) return null
+                // 404: KHÔNG được báo "đã mới nhất" — repo riêng tư/mất truy cập cũng 404,
+                // và API đã lỗi trước đó → không xác nhận được gì → báo lỗi trung thực.
+                if (resp.code == 404) {
+                    throw java.io.IOException("trang releases HTTP404 (repo riêng tư hoặc không tồn tại?)")
+                }
                 if (!resp.isSuccessful) throw java.io.IOException("trang releases HTTP ${resp.code}")
                 val finalUrl = resp.request.url.toString()
                 val tagFromUrl =
